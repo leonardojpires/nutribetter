@@ -1,0 +1,69 @@
+CREATE DATABASE IF NOT EXISTS plataforma_nutricao
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_0900_ai_ci;
+
+USE plataforma_nutricao;
+
+CREATE TABLE users (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(150) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  password_hash VARCHAR(255) NULL,
+  role ENUM('CLIENT', 'NUTRITIONIST') NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE appointments (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  client_id INT UNSIGNED NOT NULL,
+  nutritionist_id INT UNSIGNED NOT NULL,
+  scheduled_at DATETIME NOT NULL COMMENT 'UTC; duration is fixed by MVP policy',
+  status ENUM('PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED') NOT NULL DEFAULT 'PENDING',
+  notes TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_appointments_client_scheduled (client_id, scheduled_at),
+  KEY ix_appointments_nutritionist_scheduled (nutritionist_id, scheduled_at),
+  CONSTRAINT fk_appointments_client FOREIGN KEY (client_id) REFERENCES users (id),
+  CONSTRAINT fk_appointments_nutritionist FOREIGN KEY (nutritionist_id) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE follow_ups (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  appointment_id INT UNSIGNED NOT NULL,
+  notes TEXT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_follow_ups_appointment (appointment_id),
+  CONSTRAINT fk_follow_ups_appointment FOREIGN KEY (appointment_id) REFERENCES appointments (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE leads (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(150) NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  status ENUM('NEW', 'CONTACTED', 'CONVERTED') NOT NULL DEFAULT 'NEW',
+  marketing_consent BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_leads_email (email),
+  KEY ix_leads_status_created (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE lead_assessments (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  lead_id INT UNSIGNED NOT NULL,
+  answers JSON NOT NULL,
+  ai_report TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY ix_lead_assessments_lead_created (lead_id, created_at),
+  CONSTRAINT fk_lead_assessments_lead FOREIGN KEY (lead_id) REFERENCES leads (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

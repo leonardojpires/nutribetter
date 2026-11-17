@@ -1,0 +1,35 @@
+# Architecture
+
+## Stack
+
+- npm workspaces monorepo with `apps/api` and `apps/web`.
+- Node.js, TypeScript, Express 5, MySQL 8 through `mysql2/promise`, and Groq's server-side SDK.
+- React, TypeScript, Vite, React Router, and Tailwind CSS.
+- No ORM. The database schema is handwritten SQL in `database/schema.sql`.
+
+## API boundaries
+
+- `domain/<area>`: domain types, invariants, and repository contracts; framework- and provider-independent.
+- `application/<area>`: use cases and narrow ports, including a future AI report-generation port.
+- `infrastructure/config`: environment validation.
+- `infrastructure/database`: shared MySQL pool and future SQL repository adapters.
+- `infrastructure/groq`: future adapter implementing the application AI port. The Groq API key must remain server-side.
+- `presentation/http`: Express app, routes, controllers, and HTTP mapping.
+- `main.ts`: composition and process entry point.
+
+Dependencies point inward: presentation and infrastructure depend on application/domain; application depends on domain and declared ports; domain remains independent. Concrete adapters are wired at the composition boundary without a DI container.
+
+## Web boundaries
+
+- `app/`: route composition.
+- `features/`: user-facing feature pages and state.
+- `shared/api/`: typed HTTP calls and response handling.
+- `shared/components/`, `shared/layout/`, `styles/`: reusable UI and presentation.
+
+The browser calls the API through Vite's `/api` proxy in development. It never receives provider credentials or owns business rules.
+
+## Data and privacy
+
+The initial MySQL model follows `DATABASE.md`; SQL assets live only in the root `database/` directory. Timestamps representing appointment instants are stored as UTC by convention. The lead's marketing consent is distinct from the legal basis for processing assessment data. AI output is educational and requires application-level constraints and review before production use.
+
+No migration runner, seed data, authentication, email provider, or business endpoints are included in the initial scaffold.
