@@ -8,3 +8,11 @@
 - **Validation:** `npm install --prefer-online` completed (0 reported vulnerabilities); `npm run typecheck` passed for API and web; `npm run build` passed for API and web.
 - **Limitations:** Schema has not been applied to a live MySQL instance. API/UI flows and the Groq integration are not implemented.
 - **Follow-up:** Review this scaffold, then implement one approved vertical feature at a time.
+
+## Database foundation and domain contracts
+
+Added the initial SQL migration, a repeatable development seed for both user roles, and manual setup instructions. Kept the schema snapshot aligned with the migration and capped the connection pool queue at 50.
+
+Added domain types and lookup contracts for users, appointments, follow-ups, leads, and lead assessments. Create and update contracts belong to the features that need them.
+
+The MySQL client was unavailable in this workspace. SQL was reviewed statically and was not applied to a live database.

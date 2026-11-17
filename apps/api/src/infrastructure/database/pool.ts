@@ -18,7 +18,7 @@ export function createDatabasePool(settings: DatabaseSettings): Pool {
     charset: 'utf8mb4',
     connectionLimit: 10,
     waitForConnections: true,
-    queueLimit: 0,
+    queueLimit: 50,
     timezone: 'Z',
   });
 }
