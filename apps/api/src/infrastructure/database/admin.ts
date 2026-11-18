@@ -36,6 +36,9 @@ function scopeValues(resource: Resource, actor: number): number[] {
 async function select(db: Executor, resource: Resource, actor: number, id: number, list = false): Promise<Row[]> {
   const table = tables[resource];
   const columns = Object.entries(table.fields).map(([key, column]) => `${column} AS ${key}`);
+  if (resource === 'appointments') columns.push('COALESCE(booking_name, (SELECT name FROM users WHERE users.id = appointments.client_id)) AS clientName');
+  if (resource === 'follow-ups') columns.push('(SELECT scheduled_at FROM appointments WHERE appointments.id = follow_ups.appointment_id) AS appointmentDate');
+  if (resource === 'lead-assessments') columns.push('(SELECT name FROM leads WHERE leads.id = lead_assessments.lead_id) AS leadName');
   const [rows] = await db.execute<Row[]>(
     `SELECT id, ${columns.join(', ')}, created_at AS createdAt, updated_at AS updatedAt
      FROM ${table.name} WHERE ${table.scope} AND id ${list ? '> ? ORDER BY id LIMIT 100' : '= ? LIMIT 1'}`,
@@ -121,10 +124,18 @@ export function createAdminRepository(pool: Pool): AdminRepository {
     },
     save: (resource, actor, id, fields) => inTransaction(pool, actor, async (db) => {
       const table = tables[resource];
-      if (id !== null && !(await select(db, resource, actor, id)).length) return null;
-      await checkRelations(db, resource, actor, id, fields);
+      const [current] = id === null ? [] : await select(db, resource, actor, id);
+      if (id !== null && !current) return null;
+      const validationFields = resource === 'appointments' && current && !Object.hasOwn(fields, 'scheduledAt')
+        ? { ...fields, clientId: Number(current.clientId), scheduledAt: new Date(String(current.scheduledAt)) }
+        : fields;
+      await checkRelations(db, resource, actor, id, validationFields);
       const entries: [string, Fields[string]][] = Object.entries(table.fields)
+        .filter(([key]) => Object.hasOwn(fields, key))
         .map(([key, column]) => [column, fields[key]]);
+      if (resource === 'appointments' && current && Object.hasOwn(fields, 'clientId') && fields.clientId !== current.clientId) {
+        entries.push(['booking_name', null]);
+      }
 
       if (id === null) {
         if (resource === 'clients') entries.push(['role', 'CLIENT']);

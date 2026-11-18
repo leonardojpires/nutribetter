@@ -89,8 +89,8 @@ export function createBookingRepository(pool: Pool): BookingRepository {
           clientId = created.insertId;
         }
         const [result] = await db.execute<ResultSetHeader>(
-          "INSERT INTO appointments (client_id, nutritionist_id, scheduled_at, status) VALUES (?, ?, ?, 'PENDING')",
-          [clientId, nutritionistId, scheduledAt],
+          "INSERT INTO appointments (client_id, nutritionist_id, scheduled_at, booking_name, status) VALUES (?, ?, ?, ?, 'PENDING')",
+          [clientId, nutritionistId, scheduledAt, name],
         );
         await db.commit();
         return result.insertId;

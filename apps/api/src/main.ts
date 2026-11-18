@@ -26,7 +26,7 @@ const leads = createLeadRouter(
   createLeadSubmissionRepository(pool), environment.webOrigin, secret,
   createQuestionnaireReport(environment.groq), createReportEmail(),
 );
-const booking = createBookingRouter(createBookingRepository(pool), environment.webOrigin);
+const booking = createBookingRouter(createBookingRepository(pool), environment.webOrigin, users, secret);
 const app = createApp(auth, admin, leads, booking);
 
 app.listen(environment.port, environment.host, () => {

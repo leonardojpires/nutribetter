@@ -73,6 +73,44 @@ function readForm(form: HTMLFormElement, fields: Field[], current?: Item | null)
   return body;
 }
 
+const relationResources: Record<string, Resource> = { clientId: 'clients', appointmentId: 'appointments', leadId: 'leads' };
+
+function RelationPicker({ field, value }: { field: Field; value: string }) {
+  const [selectedValue, setSelectedValue] = useState(value);
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const items: Item[] = [];
+      let after: number | null = 0;
+      while (after !== null) {
+        const page: Page = await adminApi.list(relationResources[field.key], after, controller.signal);
+        items.push(...page.items);
+        after = page.nextAfter;
+      }
+      setItems(items);
+    }
+    void load().catch(() => { if (!controller.signal.aborted) setFailed(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [field.key]);
+  return <select name={field.key} required value={selectedValue} onChange={(event) => setSelectedValue(event.target.value)}>
+    <option value="">{loading ? 'A carregar…' : failed ? 'Não foi possível carregar as opções' : 'Selecionar'}</option>
+    {items.map((item) => <option key={item.id} value={item.id}>{item.scheduledAt
+      ? `${item.clientName ?? 'Cliente'} · ${new Date(String(item.scheduledAt)).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}`
+      : String(item.name ?? 'Sem nome')}</option>)}
+  </select>;
+}
+
+function fieldDisplay(field: Field, item: Item) {
+  if (field.key === 'clientId') return String(item.clientName ?? 'Cliente');
+  if (field.key === 'leadId') return String(item.leadName ?? 'Contacto');
+  if (field.key === 'appointmentId') return displayValue({ ...field, type: 'datetime-local' }, item.appointmentDate);
+  return displayValue(field, item[field.key]);
+}
+
 function Editor({ resource, fields, item, busy, onSubmit, onClose }: {
   resource: Resource;
   fields: Field[];
@@ -83,14 +121,14 @@ function Editor({ resource, fields, item, busy, onSubmit, onClose }: {
 }) {
   return (
     <form className="dash-editor" onSubmit={onSubmit}>
-      <h3>{item ? `Editar registo #${item.id}` : 'Novo registo'}</h3>
+      <h3>{item ? 'Editar registo' : 'Novo registo'}</h3>
       <fieldset disabled={busy}>
         {resource === 'availability' ? (
           <AvailabilityCalendar start={formValue(fields[0], item?.startsAt)} />
         ) : fields.map((field) => (
           <label key={field.key} className={field.type === 'checkbox' ? 'dash-check' : undefined}>
             {field.label}
-            {field.options ? (
+            {relationResources[field.key] ? <RelationPicker field={field} value={formValue(field, item?.[field.key])} /> : field.options ? (
               <select name={field.key} defaultValue={formValue(field, item?.[field.key]) || field.options[0][0]}>
                 {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -128,8 +166,7 @@ function displayValue(field: Field, value: unknown) {
   return field.options?.find(([key]) => key === value)?.[1] ?? String(value);
 }
 
-function DeleteDialog({ item, resource, busy, onConfirm, onCancel }: {
-  item: Item;
+function DeleteDialog({ resource, busy, onConfirm, onCancel }: {
   resource: Resource;
   busy: boolean;
   onConfirm: () => void;
@@ -155,7 +192,7 @@ function DeleteDialog({ item, resource, busy, onConfirm, onCancel }: {
     <dialog className="delete-dialog" aria-labelledby="delete-title"
       onCancel={(event) => { if (busy) event.preventDefault(); else onCancel(); }}
       onClick={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
-      <h3 id="delete-title">Eliminar o registo #{item.id}?</h3>
+      <h3 id="delete-title">Eliminar este registo?</h3>
       <p>{resource === 'leads'
         ? 'As avaliações associadas também serão eliminadas. Esta ação não pode ser anulada.'
         : 'Esta ação não pode ser anulada.'}</p>
@@ -179,6 +216,20 @@ function ResourceView({ resource }: { resource: Resource }) {
   const [detail, setDetail] = useState<Item | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
   const [busy, setBusy] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
+
+  async function changeStatus(item: Item, status: string) {
+    setStatusSaving(true);
+    try {
+      const { item: updated } = await adminApi.save('appointments', item.id, { status });
+      setPage((current) => current && { ...current, items: current.items.map((row) => row.id === updated.id ? updated : row) });
+      setToast({ type: 'success', message: 'Estado da consulta atualizado.' });
+    } catch (error) {
+      setToast({ type: 'error', message: errorMessage(error) });
+    } finally {
+      setStatusSaving(false);
+    }
+  }
   const after = cursors[cursors.length - 1];
 
   useEffect(() => {
@@ -267,18 +318,18 @@ function ResourceView({ resource }: { resource: Resource }) {
       {editor !== undefined && <Editor key={editor?.id ?? 'new'} resource={resource} fields={section.fields} item={editor}
         busy={busy} onSubmit={save} onClose={() => { setEditor(undefined); setToast(null); }} />}
       {selected !== null && (
-        <section className="dash-record-view" aria-label={`Registo #${selected}`}>
-          <header><h3>Registo #{selected}</h3><div className="dash-actions">
-            {detail && <IconButton icon="edit" label={`Editar registo #${selected}`} onClick={() => { setEditor(detail); setSelected(null); }} />}
+        <section className="dash-record-view" aria-label="Detalhes do registo">
+          <header><h3>{resource === 'appointments' && detail ? String(detail.clientName ?? 'Consulta') : 'Detalhes do registo'}</h3><div className="dash-actions">
+            {detail && <IconButton icon="edit" label="Editar registo" onClick={() => { setEditor(detail); setSelected(null); }} />}
             <IconButton icon="close" label="Fechar registo" onClick={() => setSelected(null)} />
           </div></header>
           {detail ? (
             <dl className="dash-details">
-              {section.fields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{displayValue(field, detail[field.key])}</dd></div>)}
+              {section.fields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{fieldDisplay(field, detail)}</dd></div>)}
             </dl>
           ) : <p role="status">A carregar o registo…</p>}
         </section>
-      )}      {deleting && <DeleteDialog item={deleting} resource={resource} busy={busy} onConfirm={() => void remove()}
+      )}      {deleting && <DeleteDialog resource={resource} busy={busy} onConfirm={() => void remove()}
         onCancel={() => setDeleting(null)} />}
       {listError ? (
         <div className="dash-empty"><p>{listError}</p><button className="dash-button" onClick={reload}>Tentar novamente</button></div>
@@ -289,14 +340,20 @@ function ResourceView({ resource }: { resource: Resource }) {
       ) : (
         <ul className="dash-list" aria-label={section.label}>
           {page.items.filter((item) => item.id !== selected).map((item) => (
-            <li key={item.id}>
+            <li key={item.id} className={resource === 'appointments' ? 'appointment-row' : undefined}>
               <div>
-                <strong>{displayValue(section.fields[0], item[section.fields[0].key])}</strong>
-                <p>#{item.id} · {displayValue(section.fields[1], item[section.fields[1].key])}</p>
+                <strong>{fieldDisplay(section.fields[0], item)}</strong>
+                <p>{fieldDisplay(section.fields[1], item)}</p>
               </div>
               <div className="dash-actions">
-                <IconButton icon="view" label={`Abrir registo #${item.id}`} disabled={busy} onClick={() => open(item)} />
-                <IconButton icon="delete" label={`Eliminar registo #${item.id}`} danger disabled={busy} onClick={() => {
+                {resource === 'appointments' && <select className="appointment-status" data-status={String(item.status)}
+                  aria-label={`Estado da consulta de ${item.clientName ?? 'cliente'}`} value={String(item.status)}
+                  disabled={busy || statusSaving} onChange={(event) => void changeStatus(item, event.target.value)}>
+                  {section.fields.find((field) => field.key === 'status')?.options?.map(([value, label]) =>
+                    <option key={value} value={value}>{label}</option>)}
+                </select>}
+                <IconButton icon="view" label="Abrir registo" disabled={busy || statusSaving} onClick={() => open(item)} />
+                <IconButton icon="delete" label="Eliminar registo" danger disabled={busy || statusSaving} onClick={() => {
                   open(item);
                   setSelected(null);
                   setDeleting(item);

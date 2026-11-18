@@ -1,5 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { BookingRepository } from '../../application/booking.js';
+import type { UserRepository } from '../../domain/users/users.js';
+import { sessionUserId } from './session.js';
 
 function date(value: unknown): Date | null {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -7,7 +9,7 @@ function date(value: unknown): Date | null {
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value ? null : parsed;
 }
 
-export function bookingHandlers(repository: BookingRepository, origin: string) {
+export function bookingHandlers(repository: BookingRepository, origin: string, users: UserRepository, secret: string) {
   const protect: RequestHandler = (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (req.method === 'POST' && req.get('origin') !== origin) {
@@ -29,8 +31,10 @@ export function bookingHandlers(repository: BookingRepository, origin: string) {
 
   const reserve: RequestHandler = async (req, res) => {
     const nutritionistId = Number(req.body?.nutritionistId);
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const userId = sessionUserId(req.get('cookie'), secret);
+    const user = userId === null ? null : await users.findById(userId);
+    const name = user?.name ?? (typeof req.body?.name === 'string' ? req.body.name.trim() : '');
+    const email = user?.email ?? (typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '');
     const scheduledAt = typeof req.body?.startsAt === 'string' ? new Date(req.body.startsAt) : new Date(NaN);
     if (!Number.isSafeInteger(nutritionistId) || nutritionistId < 1 || !name || name.length > 150 ||
         !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255 ||

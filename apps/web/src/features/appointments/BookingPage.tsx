@@ -117,8 +117,8 @@ export function BookingPage() {
             <p className="booking-empty">De momento não há horários disponíveis. Volta a consultar em breve.</p>}
           {selection && <form className="booking-form" onSubmit={reserve} aria-busy={busy}>
             <p>Horário escolhido: <strong>{slotDate(selection.startsAt)} às {slotTime(selection.startsAt)}</strong></p>
-            <label>Nome<input name="name" autoComplete="name" defaultValue={user?.name ?? ''} maxLength={150} required /></label>
-            <label>Email<input name="email" type="email" autoComplete="email" defaultValue={user?.email ?? ''} maxLength={255} required /></label>
+            <label>Nome<input key={user?.id ?? 'guest'} name="name" autoComplete="name" defaultValue={user?.name ?? ''} readOnly={Boolean(user)} maxLength={150} required /></label>
+            <label>Email<input key={user?.id ?? 'guest'} name="email" type="email" autoComplete="email" defaultValue={user?.email ?? ''} readOnly={Boolean(user)} maxLength={255} required /></label>
             {error && <p role="alert">{error}</p>}
             <button className="action" disabled={busy}>{busy ? 'A enviar pedido…' : 'Pedir esta consulta'}</button>
           </form>}

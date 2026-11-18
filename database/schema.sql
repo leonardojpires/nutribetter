@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS appointments (
   client_id INT UNSIGNED NOT NULL,
   nutritionist_id INT UNSIGNED NOT NULL,
   scheduled_at DATETIME NOT NULL COMMENT 'UTC; duration is fixed by MVP policy',
+  booking_name VARCHAR(150) NULL,
   status ENUM('PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED') NOT NULL DEFAULT 'PENDING',
   notes TEXT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

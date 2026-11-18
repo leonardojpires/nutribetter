@@ -113,7 +113,11 @@ export function adminHandlers(repository: AdminRepository, resource: Resource) {
           else res.status(404).json({ message: 'Registo não encontrado.' });
           return;
         }
-        const fields = parseFields(resource, req.body);
+        const status = req.body?.status;
+        const statusOnly = resource === 'appointments' && action === 'update' &&
+          req.body && Object.keys(req.body).length === 1 &&
+          (status === 'PENDING' || status === 'CONFIRMED' || status === 'CANCELLED' || status === 'COMPLETED');
+        const fields = statusOnly ? { status } : parseFields(resource, req.body);
         if (!fields) {
           res.status(400).json({ message: 'Revê os campos do registo.' });
           return;

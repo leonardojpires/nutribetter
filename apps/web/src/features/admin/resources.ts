@@ -19,7 +19,7 @@ export const sections: Record<Resource, { label: string; description: string; fi
   appointments: {
     label: 'Consultas', description: 'Marca consultas e acompanha o estado de cada reserva.',
     fields: [
-      { key: 'clientId', label: 'ID do cliente', type: 'number' },
+      { key: 'clientId', label: 'Cliente', type: 'number' },
       { key: 'scheduledAt', label: 'Data e hora', type: 'datetime-local' },
       { key: 'status', label: 'Estado', options: [
         ['PENDING', 'Pendente'], ['CONFIRMED', 'Confirmada'], ['COMPLETED', 'Concluída'], ['CANCELLED', 'Cancelada'],
@@ -37,7 +37,7 @@ export const sections: Record<Resource, { label: string; description: string; fi
   clients: { label: 'Clientes', description: 'Mantém os contactos dos teus clientes atualizados.', fields: contact },
   'follow-ups': {
     label: 'Acompanhamentos', description: 'Regista notas associadas a consultas concluídas.',
-    fields: [{ key: 'appointmentId', label: 'ID da consulta', type: 'number' }, notes],
+    fields: [{ key: 'appointmentId', label: 'Consulta', type: 'number' }, notes],
   },
   leads: {
     label: 'Leads', description: 'Consulta os contactos e atualiza o estado de conversão.',
@@ -50,7 +50,7 @@ export const sections: Record<Resource, { label: string; description: string; fi
   'lead-assessments': {
     label: 'Avaliações', description: 'Consulta as respostas e os relatórios associados a cada lead.',
     fields: [
-      { key: 'leadId', label: 'ID do lead', type: 'number' },
+      { key: 'leadId', label: 'Contacto', type: 'number' },
       { key: 'answers', label: 'Respostas em JSON', type: 'json' },
       { key: 'aiReport', label: 'Relatório educativo', type: 'textarea', optional: true, max: 20000 },
     ],
