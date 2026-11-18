@@ -5,7 +5,7 @@ interface User {
   id: number;
   name: string;
   email: string;
-  role: 'CLIENT' | 'NUTRITIONIST';
+  role: 'CLIENT' | 'NUTRITIONIST' | 'ADMIN';
   questionnaireAnswered: boolean;
 }
 

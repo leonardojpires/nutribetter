@@ -3,7 +3,7 @@ import type { Resource } from '../../shared/api/shared-admin';
 export interface Field {
   key: string;
   label: string;
-  type?: 'email' | 'number' | 'datetime-local' | 'textarea' | 'json' | 'checkbox';
+  type?: 'email' | 'number' | 'datetime-local' | 'textarea' | 'answers' | 'checkbox';
   options?: ReadonlyArray<readonly [string, string]>;
   optional?: boolean;
   max?: number;
@@ -34,7 +34,7 @@ export const sections: Record<Resource, { label: string; description: string; fi
       { key: 'endsAt', label: 'Fim', type: 'datetime-local' },
     ],
   },
-  clients: { label: 'Clientes', description: 'Mantém os contactos dos teus clientes atualizados.', fields: contact },
+  clients: { label: 'Clientes', description: 'Consulta os contactos dos clientes com consultas contigo.', fields: contact },
   'follow-ups': {
     label: 'Acompanhamentos', description: 'Regista notas associadas a consultas concluídas.',
     fields: [{ key: 'appointmentId', label: 'Consulta', type: 'number' }, notes],
@@ -51,7 +51,7 @@ export const sections: Record<Resource, { label: string; description: string; fi
     label: 'Avaliações', description: 'Consulta as respostas e os relatórios associados a cada lead.',
     fields: [
       { key: 'leadId', label: 'Contacto', type: 'number' },
-      { key: 'answers', label: 'Respostas em JSON', type: 'json' },
+      { key: 'answers', label: 'Respostas ao questionário', type: 'answers' },
       { key: 'aiReport', label: 'Relatório educativo', type: 'textarea', optional: true, max: 20000 },
     ],
   },

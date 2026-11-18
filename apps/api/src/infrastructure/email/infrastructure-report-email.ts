@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import type { SendReport } from '../../application/application-lead-submission.js';
 
+// Escape report text before inserting it into the email markup.
 function escapeHtml(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
@@ -8,34 +9,39 @@ function escapeHtml(value: string) {
 function formatReport(value: string) {
   const lines = value.replace(/\r\n?/g, '\n').split('\n');
   const blocks: string[] = [];
-  let paragraph: string[] = [];
-  let list: string[] = [];
-  const flushParagraph = () => {
-    if (!paragraph.length) return;
-    blocks.push(`<p style="margin:0 0 16px;line-height:1.65">${paragraph.map(escapeHtml).join('<br>')}</p>`);
-    paragraph = [];
-  };
-  const flushList = () => {
-    if (!list.length) return;
-    blocks.push(`<ul style="margin:0 0 20px;padding-left:24px;line-height:1.7">${list.map((item) => `<li style="padding-left:4px;margin:0 0 8px">${escapeHtml(item)}</li>`).join('')}</ul>`);
-    list = [];
-  };
+  let pending: string[] = [];
+  let isList = false;
 
-  for (const line of lines) {
-    const bullet = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.+)$/);
-    if (bullet) {
-      flushParagraph();
-      list.push(bullet[1]);
-    } else if (!line.trim()) {
-      flushParagraph();
-      flushList();
+  // Write the pending block before switching between a paragraph and a list.
+  function flush() {
+    if (!pending.length) return;
+
+    if (isList) {
+      const items = pending.map((item) => `<li style="padding-left:4px;margin:0 0 8px">${item}</li>`);
+      blocks.push(`<ul style="margin:0 0 20px;padding-left:24px;line-height:1.7">${items.join('')}</ul>`);
     } else {
-      flushList();
-      paragraph.push(line);
+      blocks.push(`<p style="margin:0 0 16px;line-height:1.65">${pending.join('<br>')}</p>`);
     }
+
+    pending = [];
   }
-  flushParagraph();
-  flushList();
+
+  // Group consecutive lines as paragraphs or list items.
+  for (const line of lines) {
+    if (!line.trim()) {
+      flush();
+      continue;
+    }
+
+    const bullet = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.+)$/);
+    const nextIsList = bullet !== null;
+    if (nextIsList !== isList) flush();
+
+    isList = nextIsList;
+    pending.push(escapeHtml(bullet?.[1] ?? line));
+  }
+
+  flush();
   return blocks.join('');
 }
 
@@ -53,6 +59,7 @@ export function createReportEmail(source: NodeJS.ProcessEnv = process.env): Send
   return async ({ email, preview, details, token }) => {
     if (!client || !from) return false;
     const report = formatReport(details);
+    // Send both plain text and HTML using the draft token for deduplication.
     const { data, error } = await client.emails.send({
       from,
       to: email,
@@ -78,6 +85,7 @@ export function createReportEmail(source: NodeJS.ProcessEnv = process.env): Send
           </div>
         </div></body></html>`,
     }, { idempotencyKey: `questionnaire-report/${token}` });
+    // Record delivery rejection without changing the saved report.
     if (error || !data?.id) {
       const message = error?.message ?? '';
       const reason = /testing emails|own email address/i.test(message) ? 'test_recipient_restriction'

@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useSession } from '../../features/auth/feature-SessionContext';
 
 export function SiteLayout() {
+  const { pathname } = useLocation();
   const { user, loading, submitSession } = useSession();
   const menu = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -28,10 +29,16 @@ export function SiteLayout() {
 
   return (
     <>
-      <header className="site-header content-width">
+      {pathname === '/' && <a className="skip-link" href="#conteudo-principal">Saltar para o conteúdo</a>}
+      <header className="site-header">
+        <div className="site-header-inner content-width">
         <Link className="wordmark" to="/">Nutribetter<span aria-hidden="true">.</span></Link>
         <nav className="site-nav" aria-label="Navegação principal">
           <NavLink to="/" end>Início</NavLink>
+          {!loading && !user?.questionnaireAnswered && <NavLink to="/questionario">Questionário</NavLink>}
+            <NavLink to="/agendar">Agendamento</NavLink>
+        </nav>
+        <div className="site-account">
           {user ? (
             <details className="account-menu" ref={menu} onKeyDown={(event) => {
               if (event.key === 'Escape') {
@@ -41,8 +48,9 @@ export function SiteLayout() {
             }}>
               <summary className="account-link" ref={trigger}>{user.name}</summary>
               <div className="account-menu-panel">
-                <NavLink to="/autenticacao" onClick={closeMenu}>A minha conta</NavLink>
-                {user.role === 'NUTRITIONIST' && <NavLink to="/dashboard" onClick={closeMenu}>Área do nutricionista</NavLink>}
+                <NavLink to={user.role === 'CLIENT' ? '/area-do-cliente' : '/autenticacao'} onClick={closeMenu}>A minha conta</NavLink>
+                {user.role === 'NUTRITIONIST' && <NavLink to="/area-do-nutricionista" onClick={closeMenu}>Área do nutricionista</NavLink>}
+                {user.role === 'ADMIN' && <NavLink to="/administracao" onClick={closeMenu}>Administração</NavLink>}
                 <button type="button" disabled={signingOut} onClick={() => void logout()}>
                   {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
                 </button>
@@ -52,7 +60,8 @@ export function SiteLayout() {
           ) : (
             <NavLink className="account-link" to="/autenticacao">{loading ? 'A minha conta' : 'Entrar'}</NavLink>
           )}
-        </nav>
+        </div>
+        </div>
       </header>
       <Outlet />
     </>

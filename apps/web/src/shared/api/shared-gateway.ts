@@ -1,5 +1,5 @@
 ﻿export class ApiError extends Error {
-  constructor(readonly status: number, readonly technicalMessage: string) {
+  constructor(readonly status: number, technicalMessage: string) {
     super(userMessage(status, technicalMessage));
   }
 }
@@ -9,6 +9,7 @@ function userMessage(status: number, message: string) {
   if (/email ou palavra-passe inválidos/i.test(message)) return 'O email ou a palavra-passe não estão corretos.';
   if (/já existe uma conta/i.test(message)) return 'Já existe uma conta com este email.';
   if (/acesso reservado/i.test(message)) return 'Esta área está disponível apenas para o nutricionista.';
+  if (/acompanhamento requer uma consulta concluída/i.test(message)) return 'Escolhe uma consulta concluída para este acompanhamento.';
   if (/horário já não está disponível/i.test(message)) return 'Este horário já não está disponível. Escolhe outro, por favor.';
   if (/consulta marcada nesse horário|disponibilidade nesse período/i.test(message)) return 'Este horário coincide com uma consulta ou outra disponibilidade. Escolhe outro horário.';
   if (status === 400) return 'Verifica os dados introduzidos e tenta novamente.';
@@ -22,10 +23,12 @@ function userMessage(status: number, message: string) {
   return 'Não foi possível concluir esta ação. Tenta novamente.';
 }
 
+const apiOrigin = import.meta.env.VITE_API_ORIGIN?.trim().replace(/\/$/, '') ?? '';
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api/${path}`, { ...init, credentials: 'same-origin', cache: 'no-store' });
+    response = await fetch(`${apiOrigin}/api/${path}`, { ...init, credentials: 'include', cache: 'no-store' });
   } catch {
     throw new ApiError(0, 'network_error');
   }
