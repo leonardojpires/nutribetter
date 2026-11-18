@@ -1,0 +1,59 @@
+import { useRef, useState } from 'react';
+import { Link, NavLink, Outlet } from 'react-router';
+import { useSession } from '../../features/auth/SessionContext';
+
+export function SiteLayout() {
+  const { user, loading, submitSession } = useSession();
+  const menu = useRef<HTMLDetailsElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [error, setError] = useState('');
+
+  async function logout() {
+    setSigningOut(true);
+    setError('');
+    try {
+      await submitSession('logout');
+    } catch {
+      setError('Não foi possível terminar a sessão. Tenta novamente.');
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  function closeMenu() {
+    if (menu.current) menu.current.open = false;
+    setError('');
+  }
+
+  return (
+    <>
+      <header className="site-header content-width">
+        <Link className="wordmark" to="/">Nutribetter<span aria-hidden="true">.</span></Link>
+        <nav className="site-nav" aria-label="Navegação principal">
+          <NavLink to="/" end>Início</NavLink>
+          {user ? (
+            <details className="account-menu" ref={menu} onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                closeMenu();
+                trigger.current?.focus();
+              }
+            }}>
+              <summary className="account-link" ref={trigger}>{user.name}</summary>
+              <div className="account-menu-panel">
+                <NavLink to="/autenticacao" onClick={closeMenu}>A minha conta</NavLink>
+                <button type="button" disabled={signingOut} onClick={() => void logout()}>
+                  {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
+                </button>
+                {error && <p role="alert">{error}</p>}
+              </div>
+            </details>
+          ) : (
+            <NavLink className="account-link" to="/autenticacao">{loading ? 'A minha conta' : 'Entrar'}</NavLink>
+          )}
+        </nav>
+      </header>
+      <Outlet />
+    </>
+  );
+}

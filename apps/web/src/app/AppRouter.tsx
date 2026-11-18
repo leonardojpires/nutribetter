@@ -1,13 +1,12 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { AuthPage } from '../features/auth/AuthPage';
+import { useSession } from '../features/auth/SessionContext';
+import { SiteLayout } from '../shared/layout/SiteLayout';
 
 function HomePage() {
+  const { user, loading } = useSession();
   return (
     <>
-      <header className="site-header content-width">
-        <Link className="wordmark" to="/">Nutribetter<span aria-hidden="true">.</span></Link>
-        <Link className="account-link" to="/autenticacao">Entrar</Link>
-      </header>
       <main>
         <section className="hero content-width">
           <div className="hero-copy">
@@ -27,7 +26,7 @@ function HomePage() {
         </section>
         <section className="account-band">
           <div className="content-width account-content">
-            <div><h2>A tua conta</h2><p>Cria uma conta ou entra com o teu email.</p></div>
+            <div><h2>A tua conta</h2>{!user && !loading && <p>Cria uma conta ou entra com o teu email.</p>}</div>
             <Link className="action" to="/autenticacao">Aceder à conta</Link>
           </div>
         </section>
@@ -43,8 +42,10 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/autenticacao" element={<AuthPage />} />
+        <Route element={<SiteLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/autenticacao" element={<AuthPage />} />
+        </Route>
       </Routes>
     </BrowserRouter>
   );
