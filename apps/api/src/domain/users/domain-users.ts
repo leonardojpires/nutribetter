@@ -1,4 +1,4 @@
-export type UserRole = 'CLIENT' | 'NUTRITIONIST';
+type UserRole = 'CLIENT' | 'NUTRITIONIST';
 
 export interface User {
   readonly id: number;
