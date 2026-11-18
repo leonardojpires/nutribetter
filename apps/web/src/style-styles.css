@@ -145,9 +145,12 @@ button:disabled { opacity: 0.6; }
 .appointment-row > div:first-child { flex: 1 1 12rem; }
 .appointment-row strong { font-size: 1.08rem; }
 .appointment-row p { margin-top: 0.25rem; font-size: 0.9rem; }
+.appointment-row .appointment-rejection-reason { margin-top: 0.5rem; color: #813a30; }
+.client-history small { display: block; margin-top: 0.25rem; color: #813a30; }
 .appointment-status { min-height: 44px; padding: 0.45rem 0.65rem; border: 1px solid #b5c0b1; border-radius: 0.45rem; background: #edf2eb; color: #284436; }
 .appointment-status[data-status="PENDING"] { background: #faf0d8; color: #634811; }
 .appointment-status[data-status="CANCELLED"] { background: #f8eae7; color: #813a30; }
+.appointment-status[data-status="REJECTED"] { background: #f8eae7; color: #813a30; }
 .appointment-status[data-status="COMPLETED"] { background: #edf0f6; color: #364565; }
 .dash-editor, .dash-empty { padding: 1rem; }
 .dash-editor { display: grid; gap: 1rem; }

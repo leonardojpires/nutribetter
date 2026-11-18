@@ -2,7 +2,8 @@ export interface ClientAppointment {
   id: number;
   scheduledAt: Date;
   nutritionistName: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED' | 'COMPLETED';
+  rejectionReason: string | null;
 }
 
 export interface ClientRepository {

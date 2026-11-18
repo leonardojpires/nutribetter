@@ -46,12 +46,18 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
       const scheduledAt = date(body.scheduledAt);
       const status = body.status ?? 'PENDING';
       const notes = text(body.notes, 10000);
-      if (!clientId || !scheduledAt || (body.notes != null && notes === null)) return null;
+      const rejectionReason = text(body.rejectionReason, 1000);
+      if (!clientId || !scheduledAt || (body.notes != null && notes === null) ||
+          (body.rejectionReason != null && rejectionReason === null)) return null;
 
       const appointment = Appointment.create(scheduledAt, status);
-      if (!appointment) return null;
+      if (!appointment || appointment.status === 'CANCELLED' ||
+          (appointment.status === 'REJECTED' && !rejectionReason)) return null;
 
-      return { clientId, scheduledAt: appointment.time.startsAt, status: appointment.status, notes };
+      return {
+        clientId, scheduledAt: appointment.time.startsAt, status: appointment.status, notes,
+        rejectionReason: appointment.status === 'REJECTED' ? rejectionReason : null,
+      };
     }
     case 'follow-ups': {
       const appointmentId = identifier(body.appointmentId);
@@ -167,9 +173,18 @@ export class AdminController {
 
       // Allow appointment status changes without requiring the full edit form.
       const status = req.body?.status;
-      const statusOnly = this.resource === 'appointments' && action === 'update' &&
-        req.body && Object.keys(req.body).length === 1 && Appointment.isStatus(status);
-      const fields = statusOnly ? { status } : parseFields(this.resource, req.body);
+      const statusOnly = this.resource === 'appointments' && action === 'update' && req.body &&
+        Object.hasOwn(req.body, 'status') &&
+        Object.keys(req.body).every((key) => key === 'status' || key === 'rejectionReason');
+      let fields: Fields | null;
+      if (statusOnly && Appointment.isStatus(status) && status !== 'CANCELLED') {
+        const reason = text(req.body.rejectionReason, 1000);
+        fields = status === 'REJECTED'
+          ? reason ? { status, rejectionReason: reason } : null
+          : req.body.rejectionReason == null ? { status, rejectionReason: null } : null;
+      } else {
+        fields = parseFields(this.resource, req.body);
+      }
       if (!fields) {
         res.status(400).json({ message: 'Revê os campos do registo.' });
         return;

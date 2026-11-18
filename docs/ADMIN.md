@@ -9,7 +9,7 @@ Use `GET /` to list, `GET /:id` to read, `POST /` to create, `PUT /:id` to repla
 | Resource | Body |
 | --- | --- |
 | `clients` | `name`, `email` |
-| `appointments` | `clientId`, `scheduledAt`, `status` (default `PENDING`), optional `notes` |
+| `appointments` | `clientId`, `scheduledAt`, `status` (default `PENDING`), optional `notes`, `rejectionReason` required when setting `REJECTED` |
 | `follow-ups` | `appointmentId`, `notes`. The appointment must be completed. |
 | `leads` | `name`, `email`, `status` (default `NEW`), `marketingConsent` (default `false`) |
 | `lead-assessments` | `leadId`, `answers` JSON object, optional `aiReport` |
@@ -17,7 +17,7 @@ Use `GET /` to list, `GET /:id` to read, `POST /` to create, `PUT /:id` to repla
 
 Send UTC timestamps such as `2026-11-18T10:00:00Z`. PUT replaces writable fields, including optional fields and defaults. A scheduling conflict or a restrictive foreign key returns 409. Deleting a lead also deletes its assessments once migration 004 is applied.
 
-The administrative booking defaults to a 60-minute duration. Writes lock the nutritionist and the client before checking for overlapping non-cancelled appointments. Availability is stored as dated windows and checked for overlaps independently. Manual administrative bookings can fall outside those windows.
+The administrative booking defaults to a 60-minute duration. The nutritionist can reject a booking; only the client cancels it. Writes lock the nutritionist and the client before checking for overlapping active appointments. Availability is stored as dated windows and checked for overlaps independently. Manual administrative bookings can fall outside those windows.
 
 Clients and leads are shared administrative records. Appointments, follow-ups and availability are scoped to the authenticated nutritionist. Creating a client through the dashboard creates a contact with no password. For the first administrator, a database operator can promote an existing registered account by setting its role to `NUTRITIONIST`.
 

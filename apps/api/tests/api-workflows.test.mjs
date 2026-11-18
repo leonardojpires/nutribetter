@@ -84,6 +84,7 @@ test('lead repository rolls back duplicate submissions and commits the lead and 
 test('appointment creation defaults to pending and preserves confirmation behavior', () => {
   const startsAt = new Date('2030-01-15T09:00:00Z');
   assert.equal(Appointment.create(startsAt)?.status, 'PENDING');
+  assert.equal(Appointment.create(startsAt, 'REJECTED')?.status, 'REJECTED');
   assert.equal(Appointment.create(startsAt, 'UNKNOWN'), null);
   assert.equal(Appointment.wasJustConfirmed('CANCELLED', 'CONFIRMED'), true);
   assert.equal(Appointment.wasJustConfirmed('CONFIRMED', 'CONFIRMED'), false);
@@ -257,7 +258,12 @@ test('admin routes preserve authorization, validation, CRUD responses and confli
   assert.equal((await request('/admin/lead-assessments', 'POST', { leadId: 1, answers: {} }, cookie)).status, 404);
   const update = await request('/admin/appointments/12', 'PUT', { status: 'CONFIRMED' }, cookie);
   assert.equal(update.status, 200);
-  assert.deepEqual(fields, { status: 'CONFIRMED' });
+  assert.equal((await request('/admin/appointments/12', 'PUT', { status: 'REJECTED' }, cookie)).status, 400);
+  assert.equal((await request('/admin/appointments/12', 'PUT', {
+    status: 'REJECTED', rejectionReason: 'Indisponibilidade do nutricionista.',
+  }, cookie)).status, 200);
+  assert.equal((await request('/admin/appointments/12', 'PUT', { status: 'CANCELLED' }, cookie)).status, 400);
+  assert.deepEqual(fields, { status: 'REJECTED', rejectionReason: 'Indisponibilidade do nutricionista.' });
   assert.equal((await request('/admin/appointments/12', 'PUT', { status: 'UNKNOWN' }, cookie)).status, 400);
   assert.equal((await request('/admin/appointments/13', 'PUT', { status: 'CONFIRMED' }, cookie)).status, 409);
   assert.equal((await request('/admin/appointments/13', 'DELETE', undefined, cookie)).status, 404);

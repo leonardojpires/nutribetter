@@ -1,6 +1,6 @@
 import { AppointmentTime } from './domain-appointment-time.js';
 
-type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+type AppointmentStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED' | 'COMPLETED';
 
 export class Appointment {
   private constructor(
@@ -16,7 +16,8 @@ export class Appointment {
   }
 
   static isStatus(status: unknown): status is AppointmentStatus {
-    return status === 'PENDING' || status === 'CONFIRMED' || status === 'CANCELLED' || status === 'COMPLETED';
+    return status === 'PENDING' || status === 'CONFIRMED' || status === 'CANCELLED' ||
+      status === 'REJECTED' || status === 'COMPLETED';
   }
 
   // Notify on entry into the confirmed state, including creation as confirmed.

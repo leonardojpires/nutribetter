@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { adminApi, type Item, type Page, type Resource } from '../../shared/api/shared-admin';
 import { ApiError } from '../../shared/api/shared-gateway';
@@ -236,6 +236,37 @@ function DeleteDialog({ resource, busy, onConfirm, onCancel }: {
   );
 }
 
+function RejectDialog({ busy, onConfirm, onCancel }: {
+  busy: boolean;
+  onConfirm: (reason: string) => void;
+  onCancel: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  return <dialog ref={dialog} className="delete-dialog" aria-labelledby="reject-title"
+    onCancel={(event) => { if (busy) event.preventDefault(); else onCancel(); }}>
+    <form className="dash-editor" onSubmit={(event) => {
+      event.preventDefault();
+      const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim();
+      if (reason) onConfirm(reason);
+    }}>
+      <h3 id="reject-title">Rejeitar consulta?</h3>
+      <p>Explica ao cliente o motivo da rejeição.</p>
+      <fieldset disabled={busy}>
+        <label>Motivo da rejeição<textarea name="reason" rows={4} maxLength={1000} required /></label>
+      </fieldset>
+      <div className="dash-actions">
+        <button className="dash-danger" disabled={busy}>{busy ? 'A guardar…' : 'Rejeitar consulta'}</button>
+        <button type="button" className="dash-button" disabled={busy} onClick={onCancel}>Voltar</button>
+      </div>
+    </form>
+  </dialog>;
+}
+
 function ResourceView({ resource }: { resource: Resource }) {
   const section = sections[resource];
   const [page, setPage] = useState<Page | null>(null);
@@ -247,13 +278,14 @@ function ResourceView({ resource }: { resource: Resource }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [detail, setDetail] = useState<Item | null>(null);
   const [deleting, setDeleting] = useState<Item | null>(null);
+  const [rejecting, setRejecting] = useState<Item | null>(null);
   const [busy, setBusy] = useState(false);
   const [statusSaving, setStatusSaving] = useState(false);
 
-  async function changeStatus(item: Item, status: string) {
+  async function changeStatus(item: Item, status: string, rejectionReason: string | null = null) {
     setStatusSaving(true);
     try {
-      const { item: updated } = await adminApi.save('appointments', item.id, { status });
+      const { item: updated } = await adminApi.save('appointments', item.id, { status, rejectionReason });
       setPage((current) => current && { ...current, items: current.items.map((row) => row.id === updated.id ? updated : row) });
       setToast({ type: 'success', message: 'Estado da consulta atualizado.' });
     } catch (error) {
@@ -261,6 +293,12 @@ function ResourceView({ resource }: { resource: Resource }) {
     } finally {
       setStatusSaving(false);
     }
+  }
+
+  async function rejectAppointment(reason: string) {
+    if (!rejecting) return;
+    await changeStatus(rejecting, 'REJECTED', reason);
+    setRejecting(null);
   }
   const after = cursors[cursors.length - 1];
 
@@ -350,10 +388,13 @@ function ResourceView({ resource }: { resource: Resource }) {
       </div>}
       {editor !== undefined && <Editor key={editor?.id ?? 'new'} resource={resource} fields={section.fields} item={editor}
         busy={busy} onSubmit={save} onClose={() => { setEditor(undefined); setToast(null); }} />}
+      {rejecting && <RejectDialog busy={statusSaving} onConfirm={(reason) => void rejectAppointment(reason)}
+        onCancel={() => setRejecting(null)} />}
       {selected !== null && (
         <section className="dash-record-view" aria-label="Detalhes do registo">
           <header><h3>{resource === 'appointments' && detail ? String(detail.clientName ?? 'Consulta') : 'Detalhes do registo'}</h3><div className="dash-actions">
-            {detail && resource !== 'clients' && <IconButton icon="edit" label="Editar registo" onClick={() => { setEditor(detail); setSelected(null); }} />}
+            {detail && resource !== 'clients' && !(resource === 'appointments' && detail.status === 'CANCELLED') &&
+              <IconButton icon="edit" label="Editar registo" onClick={() => { setEditor(detail); setSelected(null); }} />}
             <IconButton icon="close" label="Fechar registo" onClick={() => setSelected(null)} />
           </div></header>
           {detail ? (
@@ -380,11 +421,17 @@ function ResourceView({ resource }: { resource: Resource }) {
                 <p className={resource === 'lead-assessments' ? 'assessment-preview' : undefined}>
                   {resource === 'lead-assessments' ? assessmentPreview(item) : fieldDisplay(section.fields[1], item)}
                 </p>
+                {resource === 'appointments' && item.status === 'REJECTED' && typeof item.rejectionReason === 'string' &&
+                  <p className="appointment-rejection-reason">Motivo: {String(item.rejectionReason)}</p>}
               </div>
               <div className="dash-actions">
                 {resource === 'appointments' && <select className="appointment-status" data-status={String(item.status)}
                   aria-label={`Estado da consulta de ${item.clientName ?? 'cliente'}`} value={String(item.status)}
-                  disabled={busy || statusSaving} onChange={(event) => void changeStatus(item, event.target.value)}>
+                  disabled={busy || statusSaving || item.status === 'CANCELLED'} onChange={(event) => {
+                    if (event.target.value === 'REJECTED') setRejecting(item);
+                    else void changeStatus(item, event.target.value);
+                  }}>
+                  {item.status === 'CANCELLED' && <option value="CANCELLED">Cancelada pelo cliente</option>}
                   {section.fields.find((field) => field.key === 'status')?.options?.map(([value, label]) =>
                     <option key={value} value={value}>{label}</option>)}
                 </select>}

@@ -7,7 +7,8 @@ interface Appointment {
   id: number;
   scheduledAt: string;
   nutritionistName: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED' | 'COMPLETED';
+  rejectionReason: string | null;
 }
 
 interface Overview {
@@ -20,6 +21,7 @@ const statuses = {
   PENDING: 'A aguardar confirmação',
   CONFIRMED: 'Confirmada',
   CANCELLED: 'Cancelada',
+  REJECTED: 'Rejeitada',
   COMPLETED: 'Concluída',
 };
 
@@ -153,6 +155,8 @@ function ClientOverview({ name, email, questionnaireAnswered }: {
               {overview.history.map((item) => <li key={item.id}>
                 <strong>{dateTime.format(new Date(item.scheduledAt))}</strong>
                 <span>{item.nutritionistName} · {statuses[item.status]}</span>
+                {item.status === 'REJECTED' && item.rejectionReason &&
+                  <small>Motivo: {item.rejectionReason}</small>}
               </li>)}
             </ul> : <p>Ainda não tens consultas no histórico.</p>}
           </section>

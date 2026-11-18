@@ -46,7 +46,7 @@ async function checkAppointmentRelations(connection: PoolConnection, nutritionis
      FOR UPDATE`, [fields.clientId, nutritionistId],
   );
   if (!clients.length) throw new AdminConflict('Cliente inválido.');
-  if (fields.status !== 'CANCELLED') {
+  if (fields.status !== 'CANCELLED' && fields.status !== 'REJECTED') {
     const [overlaps] = await connection.execute<RowDataPacket[]>(
       `SELECT id FROM appointments
        WHERE (nutritionist_id = ? OR client_id = ?) AND id <> ?
@@ -88,7 +88,10 @@ export class MysqlAdminRepository extends MysqlRepository implements AdminReposi
     },
     appointments: {
       name: 'appointments',
-      fields: { clientId: 'client_id', scheduledAt: 'scheduled_at', status: 'status', notes: 'notes' },
+      fields: {
+        clientId: 'client_id', scheduledAt: 'scheduled_at', status: 'status', notes: 'notes',
+        rejectionReason: 'rejection_reason',
+      },
       scope: 'nutritionist_id = ?',
     },
     'follow-ups': {

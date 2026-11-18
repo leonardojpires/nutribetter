@@ -22,9 +22,10 @@ export const sections: Record<Resource, { label: string; description: string; fi
       { key: 'clientId', label: 'Cliente', type: 'number' },
       { key: 'scheduledAt', label: 'Data e hora', type: 'datetime-local' },
       { key: 'status', label: 'Estado', options: [
-        ['PENDING', 'Pendente'], ['CONFIRMED', 'Confirmada'], ['COMPLETED', 'Concluída'], ['CANCELLED', 'Cancelada'],
+        ['PENDING', 'Pendente'], ['CONFIRMED', 'Confirmada'], ['COMPLETED', 'Concluída'], ['REJECTED', 'Rejeitada'],
       ] },
       { ...notes, optional: true },
+      { key: 'rejectionReason', label: 'Motivo da rejeição', type: 'textarea', optional: true, max: 1000 },
     ],
   },
   availability: {
