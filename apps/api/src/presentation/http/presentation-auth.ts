@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
-import type { User, UserRepository } from '../../domain/users/users.js';
-import { hashPassword, verifyPassword } from '../../infrastructure/password.js';
-import { cookieName, sessionUserId } from './session.js';
+import type { User, UserRepository } from '../../domain/users/domain-users.js';
+import { hashPassword, verifyPassword } from '../../infrastructure/infrastructure-password.js';
+import { cookieName, sessionUserId } from './presentation-session.js';
 
 const lifetime = 60 * 60 * 24;
 

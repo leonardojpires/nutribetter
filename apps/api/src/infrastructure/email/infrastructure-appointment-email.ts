@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import type { SendAppointmentConfirmation } from '../../application/admin.js';
+import type { SendAppointmentConfirmation } from '../../application/application-admin.js';
 
 const appointmentDate = new Intl.DateTimeFormat('pt-PT', {
   dateStyle: 'full',

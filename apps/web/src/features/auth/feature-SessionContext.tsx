@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiRequest, jsonRequest } from '../../shared/api/gateway';
+import { apiRequest, jsonRequest } from '../../shared/api/shared-gateway';
 
 interface User {
   id: number;
@@ -46,7 +46,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const submitSession: SubmitSession = async (action, fields) => {
     setError('');
-    setUser(await request(action, fields ? jsonRequest('POST', Object.fromEntries(fields)) : { method: 'POST' }));
+    const account = await request(action, fields ? jsonRequest('POST', Object.fromEntries(fields)) : { method: 'POST' });
+    if (action === 'register') {
+      const registeredSession = await request('session').catch(() => null);
+      if (!registeredSession || registeredSession.id !== account?.id) {
+        setError('A conta foi criada, mas não foi possível iniciar sessão automaticamente.');
+        return;
+      }
+      setUser(registeredSession);
+      return;
+    }
+    setUser(account);
   };
 
   function markQuestionnaireAnswered(id: number) {

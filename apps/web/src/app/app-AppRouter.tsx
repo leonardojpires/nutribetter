@@ -1,10 +1,10 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
-import { AuthPage } from '../features/auth/AuthPage';
-import { useSession } from '../features/auth/SessionContext';
-import { SiteLayout } from '../shared/layout/SiteLayout';
-import { Dashboard } from '../features/admin/Dashboard';
-import { QuestionnairePage } from '../features/questionnaire/QuestionnairePage';
-import { BookingPage } from '../features/appointments/BookingPage';
+import { AuthPage } from '../features/auth/feature-AuthPage';
+import { useSession } from '../features/auth/feature-SessionContext';
+import { SiteLayout } from '../shared/layout/shared-SiteLayout';
+import { Dashboard } from '../features/admin/feature-Dashboard';
+import { QuestionnairePage } from '../features/questionnaire/feature-QuestionnairePage';
+import { BookingPage } from '../features/appointments/feature-BookingPage';
 
 function HomePage() {
   const { user, loading } = useSession();

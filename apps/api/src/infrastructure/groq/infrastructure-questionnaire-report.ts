@@ -1,6 +1,6 @@
-import type { LeadSubmission } from '../../application/lead-submission.js';
-import type { Environment } from '../config/env.js';
-import { createGroqClient } from './client.js';
+import type { LeadSubmission } from '../../application/application-lead-submission.js';
+import type { Environment } from '../config/infrastructure-env.js';
+import { createGroqClient } from './infrastructure-client.js';
 
 export function createQuestionnaireReport(settings: Environment['groq']) {
   return async (answers: LeadSubmission['answers']) => {

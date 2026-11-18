@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
-import type { LeadSubmission, SaveLeadSubmission, SendReport } from '../../application/lead-submission.js';
-import { sessionUserId } from './session.js';
+import type { LeadSubmission, SaveLeadSubmission, SendReport } from '../../application/application-lead-submission.js';
+import { sessionUserId } from './presentation-session.js';
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};

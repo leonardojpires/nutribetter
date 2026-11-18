@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useSession } from './SessionContext';
+import { useSession } from './feature-SessionContext';
 
 export function AuthPage() {
   const { user, loading, error: sessionError, submitSession } = useSession();

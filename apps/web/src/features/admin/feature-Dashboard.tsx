@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
-import { adminApi, type Item, type Page, type Resource } from '../../shared/api/admin';
-import { ApiError } from '../../shared/api/gateway';
-import { useSession } from '../auth/SessionContext';
-import { sections, type Field } from './resources';
-import { AvailabilityCalendar } from './AvailabilityCalendar';
+import { adminApi, type Item, type Page, type Resource } from '../../shared/api/shared-admin';
+import { ApiError } from '../../shared/api/shared-gateway';
+import { useSession } from '../auth/feature-SessionContext';
+import { sections, type Field } from './feature-resources';
+import { AvailabilityCalendar } from './feature-AvailabilityCalendar';
 
 function IconButton({ icon, label, danger = false, disabled, onClick }: {
   icon: 'view' | 'edit' | 'delete' | 'close';
@@ -195,7 +195,11 @@ function DeleteDialog({ resource, busy, onConfirm, onCancel }: {
       <h3 id="delete-title">Eliminar este registo?</h3>
       <p>{resource === 'leads'
         ? 'As avaliações associadas também serão eliminadas. Esta ação não pode ser anulada.'
-        : 'Esta ação não pode ser anulada.'}</p>
+        : resource === 'clients'
+          ? 'As consultas e os acompanhamentos deste cliente também serão eliminados. Esta ação não pode ser anulada.'
+          : resource === 'appointments'
+            ? 'Os acompanhamentos desta consulta também serão eliminados. Esta ação não pode ser anulada.'
+            : 'Esta ação não pode ser anulada.'}</p>
       <div className="dash-actions">
         <button className="dash-danger" disabled={busy} onClick={onConfirm}>{busy ? 'A eliminar…' : 'Eliminar registo'}</button>
         <button className="dash-button" data-cancel disabled={busy} onClick={onCancel}>Cancelar</button>

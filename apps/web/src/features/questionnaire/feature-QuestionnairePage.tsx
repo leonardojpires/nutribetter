@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ApiError, apiRequest, jsonRequest } from '../../shared/api/gateway';
-import { useSession } from '../auth/SessionContext';
+import { ApiError, apiRequest, jsonRequest } from '../../shared/api/shared-gateway';
+import { useSession } from '../auth/feature-SessionContext';
 
 const questions = [
   { key: 'goal', title: 'O que gostarias de melhorar?', options: ['Ter mais energia ao longo do dia', 'Organizar melhor as refeições', 'Sentir-me mais à vontade com as minhas escolhas', 'Criar hábitos mais consistentes'] },
