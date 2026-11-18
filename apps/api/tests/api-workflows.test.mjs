@@ -11,10 +11,41 @@ import { requireNutritionist } from '../dist/presentation/http/presentation-admi
 import { AdminConflict } from '../dist/application/application-admin.js';
 import { createAdminRepository } from '../dist/infrastructure/database/infrastructure-admin.js';
 import { createReportEmail } from '../dist/infrastructure/email/infrastructure-report-email.js';
-import { isAppointmentStartAllowed, isAvailabilityWindowAllowed } from '../dist/domain/availability/domain-business-hours.js';
+import { AvailabilityWindow } from '../dist/domain/availability/domain-availability-window.js';
+import { AppointmentTime } from '../dist/domain/appointments/domain-appointment-time.js';
+import { User } from '../dist/domain/users/domain-users.js';
+import { createUserRepository } from '../dist/infrastructure/database/infrastructure-users.js';
 
 const origin = 'http://localhost:5173';
 const secret = 'local-test-secret';
+
+test('appointment creation defaults to pending and preserves confirmation behavior', () => {
+  const startsAt = new Date('2030-01-15T09:00:00Z');
+  assert.equal(Appointment.create(startsAt)?.status, 'PENDING');
+  assert.equal(Appointment.create(startsAt, 'UNKNOWN'), null);
+  assert.equal(Appointment.wasJustConfirmed('CANCELLED', 'CONFIRMED'), true);
+  assert.equal(Appointment.wasJustConfirmed('CONFIRMED', 'CONFIRMED'), false);
+});
+
+test('questionnaire delivery runs only after a successful save and can fail independently', async () => {
+  const calls = [];
+  const submit = createSubmitQuestionnaire(async (_submission, userId) => {
+    calls.push('save');
+    return userId === 1;
+  }, async () => {
+    calls.push('send');
+    throw new Error('Delivery failed');
+  });
+  const input = {
+    name: 'Ana', email: 'ana@example.com', marketingConsent: false, token: 'draft',
+    draft: { answers: {}, preview: 'Resumo', details: 'Detalhes' },
+  };
+
+  assert.equal(await submit({ ...input, userId: 2 }), null);
+  assert.deepEqual(calls, ['save']);
+  assert.deepEqual(await submit({ ...input, userId: 1 }), { emailAccepted: false });
+  assert.deepEqual(calls, ['save', 'save', 'send']);
+});
 
 async function serve(t, routers) {
   const server = createApp(...routers).listen(0, '127.0.0.1');
@@ -139,12 +170,20 @@ test('admin routes preserve authorization, validation, CRUD responses and confli
     },
     async remove(_resource, _actor, id) { return id === 12; },
   };
-  const users = { async findById(id) { return { id, role: id === 3 ? 'NUTRITIONIST' : 'CLIENT' }; } };
+  const users = { async findById(id) {
+    return new User({
+      id, name: 'Rita', email: 'rita@example.com', role: id === 3 ? 'NUTRITIONIST' : 'CLIENT',
+      passwordHash: null, questionnaireAnswered: false, createdAt: new Date(), updatedAt: new Date(),
+    });
+  } };
+
   const router = createAdminRouter(repository, requireNutritionist(users, secret, origin));
   const request = await serve(t, [undefined, router]);
   const cookie = 'nutricao_session=' + jwt.sign({}, secret, { subject: '3' });
 
   assert.equal((await request('/admin/appointments')).status, 401);
+  const clientCookie = 'nutricao_session=' + jwt.sign({}, secret, { subject: '1' });
+  assert.equal((await request('/admin/appointments', 'GET', undefined, clientCookie)).status, 403);
   assert.equal((await request('/admin/appointments?after=invalid', 'GET', undefined, cookie)).status, 400);
   assert.deepEqual(await (await request('/admin/appointments', 'GET', undefined, cookie)).json(), { items: [appointment], nextAfter: null });
   assert.deepEqual(await (await request('/admin/appointments/12', 'GET', undefined, cookie)).json(), { item: appointment });
@@ -156,6 +195,26 @@ test('admin routes preserve authorization, validation, CRUD responses and confli
   assert.equal((await request('/admin/appointments/13', 'PUT', { status: 'CONFIRMED' }, cookie)).status, 409);
   assert.equal((await request('/admin/appointments/13', 'DELETE', undefined, cookie)).status, 404);
   assert.equal((await request('/admin/appointments/12', 'DELETE', undefined, cookie)).status, 204);
+});
+
+test('user repository loads a domain user and maps the database questionnaire flag', async () => {
+  const repository = createUserRepository({
+    async execute(_sql, values) {
+      if (values[0] !== 3) return [[]];
+      return [[{
+        id: 3, name: ' Rita ', email: ' RITA@example.com ', role: 'NUTRITIONIST',
+        passwordHash: null, questionnaireAnswered: 1, createdAt: new Date(), updatedAt: new Date(),
+      }]];
+    },
+  });
+
+  const user = await repository.findById(3);
+  assert.ok(user instanceof User);
+  assert.equal(user.email, 'rita@example.com');
+  assert.equal(user.name, 'Rita');
+  assert.equal(user.questionnaireAnswered, true);
+  assert.equal(user.isNutritionist(), true);
+  assert.equal(await repository.findById(4), null);
 });
 
 test('appointment confirmation sends one email after the database commit', async () => {
@@ -194,13 +253,24 @@ test('appointment confirmation sends one email after the database commit', async
 test('Lisbon opening hours and lunch boundaries hold in winter and summer', () => {
   for (const offset of [0, 1]) {
     const date = (hour, minute = 0) => new Date(Date.UTC(2099, offset ? 6 : 0, 15, hour - offset, minute));
-    assert.equal(isAppointmentStartAllowed(date(11, 30)), true);
-    assert.equal(isAppointmentStartAllowed(date(12)), false);
-    assert.equal(isAppointmentStartAllowed(date(14)), true);
-    assert.equal(isAvailabilityWindowAllowed(date(12), date(12, 30)), true);
-    assert.equal(isAvailabilityWindowAllowed(date(12), date(14)), false);
-    assert.equal(isAvailabilityWindowAllowed(date(8, 30), date(9, 30)), false);
+    assert.deepEqual(AppointmentTime.create(date(11, 30))?.endsAt, date(12, 30));
+    assert.equal(AppointmentTime.create(date(12)), null);
+    assert.deepEqual(AppointmentTime.create(date(14))?.startsAt, date(14));
+    assert.deepEqual(AvailabilityWindow.create(date(12), date(12, 30))?.endsAt, date(12, 30));
+    assert.equal(AvailabilityWindow.create(date(12), date(14)), null);
+    assert.equal(AvailabilityWindow.create(date(8, 30), date(9, 30)), null);
   }
+});
+
+test('appointment times reject invalid dates and keep their validated start', () => {
+  assert.equal(AppointmentTime.create(new Date(NaN)), null);
+  assert.equal(AppointmentTime.create(new Date('2030-01-15T09:00:01Z')), null);
+
+  const startsAt = new Date('2030-01-15T09:00:00Z');
+  const appointmentTime = AppointmentTime.create(startsAt);
+  startsAt.setUTCHours(12);
+  appointmentTime.startsAt.setUTCHours(12);
+  assert.equal(appointmentTime.startsAt.toISOString(), '2030-01-15T09:00:00.000Z');
 });
 
 test('report email preserves paragraphs, bullet lists and escaped text', async (t) => {
@@ -226,3 +296,5 @@ test('report email preserves paragraphs, bullet lists and escaped text', async (
   assert.match(email.html, /First &lt;item&gt;<\/li><li[^>]*>Second item<\/li><\/ul>/);
   assert.match(email.html, /<p[^>]*>Last paragraph<\/p>/);
 });
+import { Appointment } from '../dist/domain/appointments/domain-appointment.js';
+import { createSubmitQuestionnaire } from '../dist/application/application-lead-submission.js';

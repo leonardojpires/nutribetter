@@ -2,7 +2,8 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { AdminConflict, type AdminRepository, type Fields, type Resource } from '../../application/application-admin.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
 import { sessionUserId } from './presentation-session.js';
-import { isAppointmentStartAllowed, isAvailabilityWindowAllowed } from '../../domain/availability/domain-business-hours.js';
+import { Appointment } from '../../domain/appointments/domain-appointment.js';
+import { AvailabilityWindow } from '../../domain/availability/domain-availability-window.js';
 
 // Validate identifiers against the unsigned integer columns in MySQL.
 function identifier(value: unknown): number | null {
@@ -20,10 +21,6 @@ function date(value: unknown): Date | null {
   const parsedDate = new Date(value);
   return Number.isFinite(parsedDate.getTime()) && parsedDate.toISOString().replace('.000Z', 'Z') === value.replace('.000Z', 'Z')
     ? parsedDate : null;
-}
-
-function isAppointmentStatus(status: unknown): status is 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' {
-  return status === 'PENDING' || status === 'CONFIRMED' || status === 'CANCELLED' || status === 'COMPLETED';
 }
 
 // Convert each resource body into the fields accepted by the repository.
@@ -48,10 +45,12 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
       const scheduledAt = date(body.scheduledAt);
       const status = body.status ?? 'PENDING';
       const notes = text(body.notes, 10000);
-      if (!clientId || !scheduledAt || (body.notes != null && notes === null) ||
-          !isAppointmentStartAllowed(scheduledAt) ||
-          !isAppointmentStatus(status)) return null;
-      return { clientId, scheduledAt, status, notes };
+      if (!clientId || !scheduledAt || (body.notes != null && notes === null)) return null;
+
+      const appointment = Appointment.create(scheduledAt, status);
+      if (!appointment) return null;
+
+      return { clientId, scheduledAt: appointment.time.startsAt, status: appointment.status, notes };
     }
     case 'follow-ups': {
       const appointmentId = identifier(body.appointmentId);
@@ -69,7 +68,10 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
     case 'availability': {
       const startsAt = date(body.startsAt);
       const endsAt = date(body.endsAt);
-      return startsAt && endsAt && isAvailabilityWindowAllowed(startsAt, endsAt) ? { startsAt, endsAt } : null;
+      if (!startsAt || !endsAt) return null;
+
+      const window = AvailabilityWindow.create(startsAt, endsAt);
+      return window ? { startsAt: window.startsAt, endsAt: window.endsAt } : null;
     }
   }
 }
@@ -84,7 +86,7 @@ export function requireNutritionist(users: UserRepository, secret: string, origi
     // Resolve the session and enforce the nutritionist role.
     const id = sessionUserId(req.get('cookie'), secret);
     const user = id === null ? null : await users.findById(id);
-    if (!user || user.role !== 'NUTRITIONIST') {
+    if (!user || !user.isNutritionist()) {
       res.status(user ? 403 : 401).json({ message: 'Acesso reservado ao nutricionista.' });
       return;
     }
@@ -161,7 +163,7 @@ export function adminHandlers(repository: AdminRepository, resource: Resource) {
       // Allow appointment status changes without requiring the full edit form.
       const status = req.body?.status;
       const statusOnly = resource === 'appointments' && action === 'update' &&
-        req.body && Object.keys(req.body).length === 1 && isAppointmentStatus(status);
+        req.body && Object.keys(req.body).length === 1 && Appointment.isStatus(status);
       const fields = statusOnly ? { status } : parseFields(resource, req.body);
       if (!fields) {
         res.status(400).json({ message: 'Revê os campos do registo.' });

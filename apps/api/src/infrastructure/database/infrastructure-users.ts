@@ -1,16 +1,23 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { User, UserRepository } from '../../domain/users/domain-users.js';
+import { User, type UserData, type UserRepository } from '../../domain/users/domain-users.js';
 
 const columns = 'id, name, email, password_hash AS passwordHash, role, questionnaire_answered AS questionnaireAnswered, created_at AS createdAt, updated_at AS updatedAt';
+
+type UserRow = RowDataPacket & Omit<UserData, 'questionnaireAnswered'> & {
+  questionnaireAnswered: number | boolean;
+};
 
 export function createUserRepository(pool: Pool): UserRepository {
   // Read account details by one of the two fixed lookup columns.
   async function find(column: 'id' | 'email', value: number | string): Promise<User | null> {
-    const [userRows] = await pool.execute<(RowDataPacket & User)[]>(
+    const [userRows] = await pool.execute<UserRow[]>(
       `SELECT ${columns} FROM users WHERE ${column} = ? LIMIT 1`, [value],
     );
     const userRow = userRows[0];
-    return userRow ? { ...userRow, questionnaireAnswered: Boolean(userRow.questionnaireAnswered) } : null;
+    return userRow ? new User({
+      ...userRow,
+      questionnaireAnswered: Boolean(userRow.questionnaireAnswered),
+    }) : null;
   }
 
   return {

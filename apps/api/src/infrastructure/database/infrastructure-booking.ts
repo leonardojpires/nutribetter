@@ -1,9 +1,10 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { BookingRepository, BookingSlot } from '../../application/application-booking.js';
-import { isAvailabilityWindowAllowed } from '../../domain/availability/domain-business-hours.js';
+import { AvailabilityWindow } from '../../domain/availability/domain-availability-window.js';
+import { AppointmentTime } from '../../domain/appointments/domain-appointment-time.js';
+import { Appointment } from '../../domain/appointments/domain-appointment.js';
 
-const slotMinutes = 60;
-const slotMs = slotMinutes * 60_000;
+const { durationMinutes: slotMinutes, durationMs: slotMs } = AppointmentTime;
 
 export function createBookingRepository(pool: Pool): BookingRepository {
   return {
@@ -28,8 +29,10 @@ export function createBookingRepository(pool: Pool): BookingRepository {
         const firstSlotStart = windowStart + Math.ceil((rangeStart - windowStart) / slotMs) * slotMs;
 
         for (let start = firstSlotStart; start + slotMs <= rangeEnd; start += slotMs) {
-          const startsAt = new Date(start);
-          const endsAt = new Date(start + slotMs);
+          const appointmentTime = AppointmentTime.create(new Date(start));
+          if (!appointmentTime) continue;
+
+          const { startsAt, endsAt } = appointmentTime;
 
           // Reject a slot when it overlaps an existing appointment.
           const [overlappingAppointments] = await pool.execute<RowDataPacket[]>(
@@ -39,7 +42,7 @@ export function createBookingRepository(pool: Pool): BookingRepository {
             [availabilityWindow.nutritionistId, endsAt, slotMinutes, startsAt],
           );
 
-          if (overlappingAppointments.length || !isAvailabilityWindowAllowed(startsAt, endsAt)) continue;
+          if (overlappingAppointments.length || !AvailabilityWindow.create(startsAt, endsAt)) continue;
 
           slots.push({
             nutritionistId: availabilityWindow.nutritionistId,
@@ -53,6 +56,9 @@ export function createBookingRepository(pool: Pool): BookingRepository {
     },
 
     async reserve({ nutritionistId, name, email, scheduledAt }) {
+      const appointment = Appointment.create(scheduledAt);
+      if (!appointment) return null;
+
       const connection = await pool.getConnection();
       try {
         await connection.query("SET SESSION time_zone = '+00:00'");
@@ -71,8 +77,8 @@ export function createBookingRepository(pool: Pool): BookingRepository {
            WHERE nutritionist_id = ? AND starts_at <= ? AND ends_at >= DATE_ADD(?, INTERVAL ? MINUTE) LIMIT 1 FOR UPDATE`,
           [nutritionistId, scheduledAt, scheduledAt, slotMinutes],
         );
-        const endsAt = new Date(scheduledAt.getTime() + slotMs);
-        if (!matchingWindows.length || !isAvailabilityWindowAllowed(scheduledAt, endsAt)) {
+        const { endsAt } = appointment.time;
+        if (!matchingWindows.length || !AvailabilityWindow.create(scheduledAt, endsAt)) {
           await connection.rollback();
           return null;
         }
@@ -105,8 +111,8 @@ export function createBookingRepository(pool: Pool): BookingRepository {
         }
         // Store the booking name and leave confirmation to the nutritionist.
         const [result] = await connection.execute<ResultSetHeader>(
-          "INSERT INTO appointments (client_id, nutritionist_id, scheduled_at, booking_name, status) VALUES (?, ?, ?, ?, 'PENDING')",
-          [clientId, nutritionistId, scheduledAt, name],
+          'INSERT INTO appointments (client_id, nutritionist_id, scheduled_at, booking_name, status) VALUES (?, ?, ?, ?, ?)',
+          [clientId, nutritionistId, appointment.time.startsAt, name, appointment.status],
         );
         await connection.commit();
         return result.insertId;

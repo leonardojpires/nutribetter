@@ -48,6 +48,7 @@ function parseAnswers(value: unknown): Answers | null {
 export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: string, generate: GenerateReport, sendReport: SendReport) {
   // Keep previews in memory until they are submitted or expire.
   const drafts = new Map<string, Draft>();
+  const submitQuestionnaire = createSubmitQuestionnaire(save, sendReport);
   let reportsInProgress = 0;
 
   // Require the configured web origin for questionnaire requests.
@@ -112,12 +113,11 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
       return;
     }
 
-    // Block duplicate submissions while the database write is running.
+    // Block duplicate submissions until this attempt finishes.
     draft.saving = true;
-    let leadSaved: boolean;
+    let outcome: Awaited<ReturnType<typeof submitQuestionnaire>>;
     try {
-      const report = `${draft.preview}\n\n${draft.details}`;
-      leadSaved = await save({ name, email, marketingConsent, answers: draft.answers, report }, userId);
+      outcome = await submitQuestionnaire({ name, email, marketingConsent, token, draft, userId });
     } catch (error) {
       console.error('[leads] Submission failed before email delivery.', {
         type: error instanceof Error ? error.name : typeof error,
@@ -128,23 +128,13 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
     }
 
     drafts.delete(token);
-    if (!leadSaved) {
+    if (!outcome) {
       res.status(409).json({ message: 'Já respondeu ao questionário' });
       return;
     }
 
-    // Report email failure separately after the lead has been saved.
-    let emailAccepted = false;
-    try {
-      emailAccepted = await sendReport({ email, preview: draft.preview, details: draft.details, token });
-    } catch (error) {
-      console.error('[resend] Unexpected failure while sending report email.', {
-        type: error instanceof Error ? error.name : typeof error,
-      });
-    }
-
-    if (!emailAccepted) console.warn('[leads] Report saved, but email was not accepted by Resend.');
-    res.status(201).json({ submitted: true, userId, emailAccepted });
+    res.status(201).json({ submitted: true, userId, emailAccepted: outcome.emailAccepted });
   };
   return { protect, preview, submit };
 }
+import { createSubmitQuestionnaire } from '../../application/application-lead-submission.js';

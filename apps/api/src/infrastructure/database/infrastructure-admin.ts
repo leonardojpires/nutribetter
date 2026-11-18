@@ -185,8 +185,8 @@ export function createAdminRepository(pool: Pool, sendConfirmation: SendAppointm
 
         const record = (await select(connection, resource, nutritionistId, id))[0] ?? null;
         // Prepare email details only when the appointment becomes confirmed.
-        const newlyConfirmed = resource === 'appointments' && record?.status === 'CONFIRMED' &&
-          existingRecord?.status !== 'CONFIRMED';
+        const newlyConfirmed = resource === 'appointments' && record &&
+          Appointment.wasJustConfirmed(existingRecord?.status, record.status);
         const confirmation = newlyConfirmed ? await appointmentConfirmation(connection, nutritionistId, record) : null;
 
         return { record, confirmation };
@@ -211,3 +211,4 @@ export function createAdminRepository(pool: Pool, sendConfirmation: SendAppointm
     }),
   };
 }
+import { Appointment } from '../../domain/appointments/domain-appointment.js';
