@@ -12,4 +12,6 @@ export interface User {
 
 export interface UserRepository {
   findById(id: number): Promise<User | null>;
+  findByEmail(email: string): Promise<User | null>;
+  createClient(input: { name: string; email: string; passwordHash: string }): Promise<number | null>;
 }

@@ -1,5 +1,13 @@
 # Architecture
 
+## Authentication
+
+The browser and API share an origin. Set `WEB_ORIGIN` to the exact frontend origin and route `/api` to Express. Vite already proxies this path in development.
+
+Configure `DATABASE_URL` and generate a server-side `JWT_SECRET` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Apply the database schema before registering. Use HTTPS and `NODE_ENV=production` in production so the cookie has the Secure flag.
+
+Public registration creates client accounts. Passwords are hashed with Node's scrypt. The API issues a 24-hour JWT in an HttpOnly cookie and checks the request origin for authentication writes. The session endpoint loads the current user from MySQL.
+
 ## Stack
 
 - npm workspaces monorepo with `apps/api` and `apps/web`.

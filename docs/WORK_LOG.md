@@ -1,5 +1,9 @@
 # Work log
 
+## Authentication and public pages
+
+Added password registration and login, a cookie session and logout using the existing users schema. Connected the API to the Enzonic database URL and added the landing and authentication routes. No remote database changes were applied.
+
 ## Initial scaffold
 
 - **Request:** Set up project dependencies, folder structure, and architecture, using `CODEX_SCAFFOLDING_PROMPTS.md`, `DATABASE.md`, and Groq for lead-report generation.

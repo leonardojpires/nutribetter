@@ -26,7 +26,7 @@ export function createDatabasePool(settings: DatabaseSettings): Pool {
 export function createEnzonicPool(databaseUrl: string): Pool {
   return mysql.createPool({
     uri: databaseUrl,
-    ssl: {},
+    ssl: { verifyIdentity: true },
     charset: 'utf8mb4',
     connectionLimit: 10,
     waitForConnections: true,
