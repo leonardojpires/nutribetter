@@ -6,9 +6,9 @@ import { cookieName, sessionUserId } from './session.js';
 
 const lifetime = 60 * 60 * 24;
 
-function profile(user: Pick<User, 'id' | 'name' | 'email' | 'role'>) {
-  const { id, name, email, role } = user;
-  return { id, name, email, role };
+function profile(user: Pick<User, 'id' | 'name' | 'email' | 'role' | 'questionnaireAnswered'>) {
+  const { id, name, email, role, questionnaireAnswered } = user;
+  return { id, name, email, role, questionnaireAnswered };
 }
 
 export function createAuthRouter(users: UserRepository, secret: string, origin: string, secure: boolean) {
@@ -43,7 +43,7 @@ export function createAuthRouter(users: UserRepository, secret: string, origin: 
           res.status(409).json({ message: 'Já existe uma conta para este email.' });
           return;
         }
-        user = { id, name, email, role: 'CLIENT' };
+        user = { id, name, email, role: 'CLIENT', questionnaireAnswered: false };
       } else {
         const found = await users.findByEmail(email);
         if (!await verifyPassword(password, found?.passwordHash ?? null) || !found) {

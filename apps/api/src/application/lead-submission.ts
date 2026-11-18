@@ -5,4 +5,4 @@ export interface LeadSubmission {
   answers: Record<'goal' | 'routine' | 'meals' | 'breakfast', string>;
 }
 
-export type SaveLeadSubmission = (submission: LeadSubmission) => Promise<void>;
+export type SaveLeadSubmission = (submission: LeadSubmission, userId: number | null) => Promise<boolean>;

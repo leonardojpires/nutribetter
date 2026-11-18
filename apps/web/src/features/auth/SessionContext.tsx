@@ -6,6 +6,7 @@ interface User {
   name: string;
   email: string;
   role: 'CLIENT' | 'NUTRITIONIST';
+  questionnaireAnswered: boolean;
 }
 
 type SubmitSession = (action: 'login' | 'register' | 'logout', fields?: FormData) => Promise<void>;
@@ -15,6 +16,7 @@ const SessionContext = createContext<{
   loading: boolean;
   error: string;
   submitSession: SubmitSession;
+  markQuestionnaireAnswered: (id: number) => void;
 } | null>(null);
 
 async function request(path: string, init?: RequestInit): Promise<User | null> {
@@ -47,7 +49,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(await request(action, fields ? jsonRequest('POST', Object.fromEntries(fields)) : { method: 'POST' }));
   };
 
-  return <SessionContext.Provider value={{ user, loading, error, submitSession }}>{children}</SessionContext.Provider>;
+  function markQuestionnaireAnswered(id: number) {
+    setUser((current) => current?.id === id ? { ...current, questionnaireAnswered: true } : current);
+  }
+
+  return <SessionContext.Provider value={{ user, loading, error, submitSession, markQuestionnaireAnswered }}>{children}</SessionContext.Provider>;
 }
 
 export function useSession() {

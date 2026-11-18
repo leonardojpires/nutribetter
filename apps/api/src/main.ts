@@ -18,7 +18,7 @@ const pool = createEnzonicPool(readDatabaseUrl());
 const users = createUserRepository(pool);
 const auth = createAuthRouter(users, secret, environment.webOrigin, environment.nodeEnv === 'production');
 const admin = createAdminRouter(createAdminRepository(pool), requireNutritionist(users, secret, environment.webOrigin));
-const leads = createLeadRouter(createLeadSubmissionRepository(pool), environment.webOrigin);
+const leads = createLeadRouter(createLeadSubmissionRepository(pool), environment.webOrigin, secret);
 const app = createApp(auth, admin, leads);
 
 app.listen(environment.port, environment.host, () => {

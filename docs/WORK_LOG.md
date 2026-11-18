@@ -1,5 +1,9 @@
 # Work log
 
+## Questionnaire completion per account
+
+Added migration 003 and exposed questionnaire completion in the session. Authenticated submissions update the account and save the lead in one transaction. Repeat submissions for the same account return 409. Guest submissions and existing leads are not linked retroactively.
+
 ## Public questionnaire submission
 
 Connected the contact step to `POST /api/leads`. The API validates the submission and stores the contact and answers in one MySQL transaction using the existing tables. Marketing consent is optional. Report generation and delivery remain future work.

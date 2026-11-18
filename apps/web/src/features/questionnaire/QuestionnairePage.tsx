@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { ApiError, apiRequest, jsonRequest } from '../../shared/api/gateway';
+import { useSession } from '../auth/SessionContext';
 
 const questions = [
   { key: 'goal', title: 'O que gostarias de melhorar?', options: ['Ter mais energia ao longo do dia', 'Organizar melhor as refeições', 'Sentir-me mais à vontade com as minhas escolhas', 'Criar hábitos mais consistentes'] },
@@ -10,6 +11,7 @@ const questions = [
 ];
 
 export function QuestionnairePage() {
+  const { user, loading, markQuestionnaireAnswered } = useSession();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [stage, setStage] = useState<'questions' | 'contact' | 'sent'>('questions');
@@ -28,7 +30,7 @@ export function QuestionnairePage() {
     setBusy(true);
     setError('');
     try {
-      await apiRequest('leads', jsonRequest('POST', {
+      const { userId } = await apiRequest<{ userId: number | null }>('leads', jsonRequest('POST', {
         name: form.get('name'),
         email: form.get('email'),
         marketingConsent: form.has('marketingConsent'),
@@ -36,6 +38,7 @@ export function QuestionnairePage() {
       }));
       setAnswers({});
       setStage('sent');
+      if (userId !== null) markQuestionnaireAnswered(userId);
     } catch (error) {
       setError(error instanceof ApiError ? error.message : 'Não foi possível enviar. Tenta novamente.');
     } finally {
@@ -46,7 +49,9 @@ export function QuestionnairePage() {
   return (
     <main className="questionnaire content-width">
       <Link className="questionnaire-back" to="/">← Voltar ao início</Link>
-      {stage === 'questions' ? (
+      {loading ? <p role="status">A verificar a sessão…</p> : stage !== 'sent' && user?.questionnaireAnswered ? (
+        <section className="question-card"><h1>Já respondeu ao questionário</h1></section>
+      ) : stage === 'questions' ? (
         <section className="question-card" aria-labelledby="question-title">
           <p className="eyebrow">Questionário de hábitos</p>
           <div className="question-progress" aria-label={`Pergunta ${step + 1} de ${questions.length}`}>

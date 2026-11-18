@@ -15,7 +15,9 @@ function HomePage() {
             <p className="eyebrow">Um primeiro passo, ao teu ritmo</p>
             <h1>O que te ajudaria a comer <em>melhor no dia a dia?</em></h1>
             <p className="intro">Responde a algumas perguntas rápidas sobre os teus hábitos e objetivos. No final, podes partilhar as respostas com o nutricionista.</p>
-            <Link className="action" to="/questionario">Começar o questionário <span aria-hidden="true">→</span></Link>
+            {user?.questionnaireAnswered ? <p className="hero-note">Já respondeu ao questionário</p> : !loading && (
+              <Link className="action" to="/questionario">Começar o questionário <span aria-hidden="true">→</span></Link>
+            )}
             <p className="hero-note">Gratuito · Demora cerca de 3 minutos</p>
           </div>
         </section>
@@ -27,12 +29,12 @@ function HomePage() {
             <article><h3>«Ao fim de semana, a minha rotina muda toda.»</h3><p>Identifica as situações em que te custa manter uma rotina e partilha-as com o nutricionista.</p></article>
           </div>
         </section>
-        <section className="account-band">
+        {!loading && !user?.questionnaireAnswered && <section className="account-band">
           <div className="content-width account-content">
             <div><h2>Queres começar?</h2><p>Leva poucos minutos e não precisas de criar uma conta.</p></div>
             <Link className="action" to="/questionario">Responder ao questionário</Link>
           </div>
-        </section>
+        </section>}
       </main>
       <footer className="site-footer content-width">
         <Link className="wordmark" to="/">Nutribetter<span aria-hidden="true">.</span></Link>
