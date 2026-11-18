@@ -249,6 +249,7 @@ test('admin routes preserve authorization, validation, CRUD responses and confli
   assert.deepEqual(await (await request('/admin/appointments', 'GET', undefined, cookie)).json(), { items: [appointment], nextAfter: null });
   assert.deepEqual(await (await request('/admin/appointments/12', 'GET', undefined, cookie)).json(), { item: appointment });
   assert.equal((await request('/admin/clients', 'POST', { name: 'Ana', email: 'ana@example.com' }, cookie)).status, 201);
+  assert.equal((await request('/admin/lead-assessments', 'POST', { leadId: 1, answers: {} }, cookie)).status, 404);
   const update = await request('/admin/appointments/12', 'PUT', { status: 'CONFIRMED' }, cookie);
   assert.equal(update.status, 200);
   assert.deepEqual(fields, { status: 'CONFIRMED' });

@@ -195,7 +195,10 @@ export class MysqlAdminRepository extends MysqlRepository implements AdminReposi
     const columns = Object.entries(table.fields).map(([key, column]) => `${column} AS ${key}`);
     if (resource === 'appointments') columns.push('COALESCE(booking_name, (SELECT name FROM users WHERE users.id = appointments.client_id)) AS clientName');
     if (resource === 'follow-ups') columns.push('(SELECT scheduled_at FROM appointments WHERE appointments.id = follow_ups.appointment_id) AS appointmentDate');
-    if (resource === 'lead-assessments') columns.push('(SELECT name FROM leads WHERE leads.id = lead_assessments.lead_id) AS leadName');
+    if (resource === 'lead-assessments') {
+      columns.push('report_preview AS reportPreview',
+        '(SELECT name FROM leads WHERE leads.id = lead_assessments.lead_id) AS leadName');
+    }
     const [rows] = await connection.execute<Row[]>(
       `SELECT id, ${columns.join(', ')}, created_at AS createdAt, updated_at AS updatedAt
        FROM ${table.name} WHERE ${table.scope} AND id ${list ? '> ? ORDER BY id LIMIT 100' : '= ? LIMIT 1'}`,

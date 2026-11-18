@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate, NavLink, useParams } from 'react-router';
+import { Link, Navigate, NavLink, useParams } from 'react-router';
 import { adminApi, type Item, type Page, type Resource } from '../../shared/api/shared-admin';
 import { ApiError } from '../../shared/api/shared-gateway';
 import { useSession } from '../auth/feature-SessionContext';
 import { sections, type Field } from './feature-resources';
 import { AvailabilityCalendar } from './feature-AvailabilityCalendar';
+import { AssessmentDetails, assessmentPreview, readAnswers } from './feature-AssessmentDetails';
+import { questions } from '../questionnaire/feature-questions';
 
 function IconButton({ icon, label, danger = false, disabled, onClick }: {
   icon: 'view' | 'edit' | 'delete' | 'close';
@@ -31,7 +33,6 @@ function errorMessage(error: unknown) {
 
 function formValue(field: Field, value: unknown): string {
   if (value == null) return '';
-  if (field.type === 'json') return JSON.stringify(value, null, 2);
   if (field.type === 'datetime-local') {
     const date = new Date(String(value));
     if (Number.isNaN(date.getTime())) return '';
@@ -57,14 +58,14 @@ function readForm(form: HTMLFormElement, fields: Field[], current?: Item | null)
       body[field.key] = typeof previous === 'string' && localTime === formValue(field, previous)
         ? previous : date.toISOString();
     } else if (field.type === 'number') body[field.key] = Number(raw);
-    else if (field.type === 'json') {
-      try {
-        const value: unknown = JSON.parse(raw);
-        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
-        body[field.key] = value;
-      } catch {
-        throw new ApiError(400, 'As respostas devem ser um objeto JSON válido.');
+    else if (field.type === 'answers') {
+      const answers = Object.fromEntries(readAnswers(current?.[field.key]));
+      for (const question of questions) {
+        const answer = data.get(`answer-${question.key}`);
+        if (typeof answer === 'string' && answer) answers[question.key] = answer;
+        else if (typeof answers[question.key] === 'string') delete answers[question.key];
       }
+      body[field.key] = answers;
     } else body[field.key] = field.optional && !raw ? null : raw;
   }
   if (typeof body.startsAt === 'string' && typeof body.endsAt === 'string' && body.startsAt >= body.endsAt) {
@@ -125,16 +126,17 @@ function Editor({ resource, fields, item, busy, onSubmit, onClose }: {
       <fieldset disabled={busy}>
         {resource === 'availability' ? (
           <AvailabilityCalendar start={formValue(fields[0], item?.startsAt)} />
-        ) : fields.map((field) => (
+        ) : fields.map((field) => field.type === 'answers' ? (
+          <AssessmentAnswerFields key={field.key} title={field.label} value={item?.[field.key]} />
+        ) : (
           <label key={field.key} className={field.type === 'checkbox' ? 'dash-check' : undefined}>
             {field.label}
             {relationResources[field.key] ? <RelationPicker field={field} value={formValue(field, item?.[field.key])} /> : field.options ? (
               <select name={field.key} defaultValue={formValue(field, item?.[field.key]) || field.options[0][0]}>
                 {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
-            ) : field.type === 'textarea' || field.type === 'json' ? (
+            ) : field.type === 'textarea' ? (
               <textarea name={field.key} rows={4} required={!field.optional} maxLength={field.max}
-                placeholder={field.type === 'json' ? '{}' : undefined}
                 defaultValue={formValue(field, item?.[field.key])} />
             ) : field.type === 'checkbox' ? (
               <input name={field.key} type="checkbox" defaultChecked={Boolean(item?.[field.key])} />
@@ -156,13 +158,33 @@ function Editor({ resource, fields, item, busy, onSubmit, onClose }: {
   );
 }
 
+function AssessmentAnswerFields({ title, value }: { title: string; value: unknown }) {
+  const answers = Object.fromEntries(readAnswers(value));
+
+  return <fieldset className="assessment-answer-fields">
+    <legend>{title}</legend>
+    {questions.map(({ key, title, options }) => {
+      const previous = answers[key];
+      const selected = typeof previous === 'string' ? previous : '';
+
+      return <label key={key}>
+        {title}
+        <select name={`answer-${key}`} defaultValue={selected}>
+          <option value="">Sem resposta</option>
+          {selected && !options.includes(selected) && <option value={selected}>{selected}</option>}
+          {options.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      </label>;
+    })}
+  </fieldset>;
+}
+
 function displayValue(field: Field, value: unknown) {
   if (value == null || value === '') return '—';
   if (field.type === 'datetime-local') return new Intl.DateTimeFormat('pt-PT', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Lisbon',
   }).format(new Date(String(value)));
   if (field.type === 'checkbox') return value ? 'Sim' : 'Não';
-  if (field.type === 'json') return JSON.stringify(value, null, 2);
   return field.options?.find(([key]) => key === value)?.[1] ?? String(value);
 }
 
@@ -313,7 +335,8 @@ function ResourceView({ resource }: { resource: Resource }) {
     <section className="dash-resource" aria-labelledby="resource-title">
       <div className="dash-heading">
         <div><h2 id="resource-title">{section.label}</h2><p>{section.description}</p></div>
-        <button className="dash-primary" disabled={busy} onClick={() => open(null)}>Criar registo</button>
+        {resource !== 'lead-assessments' &&
+          <button className="dash-primary" disabled={busy} onClick={() => open(null)}>Criar registo</button>}
       </div>
       {toast && <div className={`dash-toast ${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>
         <span>{toast.message}</span>
@@ -344,10 +367,13 @@ function ResourceView({ resource }: { resource: Resource }) {
       ) : (
         <ul className="dash-list" aria-label={section.label}>
           {page.items.filter((item) => item.id !== selected).map((item) => (
-            <li key={item.id} className={resource === 'appointments' ? 'appointment-row' : undefined}>
+            <li key={item.id} className={resource === 'appointments' ? 'appointment-row'
+              : resource === 'lead-assessments' ? 'assessment-row' : undefined}>
               <div>
                 <strong>{fieldDisplay(section.fields[0], item)}</strong>
-                <p>{fieldDisplay(section.fields[1], item)}</p>
+                <p className={resource === 'lead-assessments' ? 'assessment-preview' : undefined}>
+                  {resource === 'lead-assessments' ? assessmentPreview(item) : fieldDisplay(section.fields[1], item)}
+                </p>
               </div>
               <div className="dash-actions">
                 {resource === 'appointments' && <select className="appointment-status" data-status={String(item.status)}
@@ -356,7 +382,13 @@ function ResourceView({ resource }: { resource: Resource }) {
                   {section.fields.find((field) => field.key === 'status')?.options?.map(([value, label]) =>
                     <option key={value} value={value}>{label}</option>)}
                 </select>}
-                <IconButton icon="view" label="Abrir registo" disabled={busy || statusSaving} onClick={() => open(item)} />
+                {resource === 'lead-assessments' ? <>
+                  <Link className="dash-button" to={`${dashboardPath}/avaliacoes/${item.id}`}>Ver detalhes</Link>
+                  <IconButton icon="edit" label="Editar avaliação" disabled={busy} onClick={() => {
+                    setEditor(item);
+                    setSelected(null);
+                  }} />
+                </> : <IconButton icon="view" label="Abrir registo" disabled={busy || statusSaving} onClick={() => open(item)} />}
                 <IconButton icon="delete" label="Eliminar registo" danger disabled={busy || statusSaving} onClick={() => {
                   open(item);
                   setSelected(null);
@@ -395,8 +427,9 @@ const dashboardPath = '/area-do-nutricionista';
 
 export function Dashboard() {
   const { user, loading, error } = useSession();
-  const { section } = useParams();
-  const resource = (Object.keys(sectionPaths) as Resource[]).find((key) => sectionPaths[key] === section);
+  const { section, assessmentId } = useParams();
+  const resource = assessmentId ? 'lead-assessments'
+    : (Object.keys(sectionPaths) as Resource[]).find((key) => sectionPaths[key] === section);
   if (loading || error) return <main className="content-width dash-empty" role="status">{error || 'A verificar a sessão…'}</main>;
   if (!user) return <Navigate to="/autenticacao" replace />;
   if (user.role !== 'NUTRITIONIST') return <main className="content-width dash-empty">Área reservada ao nutricionista.</main>;
@@ -411,7 +444,9 @@ export function Dashboard() {
             <NavLink key={key} to={`${dashboardPath}/${sectionPaths[key]}`}>{sections[key].label}</NavLink>
           ))}
         </nav>
-        <ResourceView key={`${user.id}:${resource}`} resource={resource} />
+        {assessmentId ? <AssessmentDetails key={assessmentId} id={Number(assessmentId)}
+          backPath={`${dashboardPath}/avaliacoes`} />
+          : <ResourceView key={`${user.id}:${resource}`} resource={resource} />}
       </div>
     </main>
   );

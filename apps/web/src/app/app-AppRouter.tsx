@@ -56,6 +56,7 @@ export function AppRouter() {
           <Route path="/agendar" element={<BookingPage />} />
           <Route path="/area-do-cliente" element={<ClientPage />} />
           <Route path="/area-do-nutricionista/:section?" element={<Dashboard />} />
+          <Route path="/area-do-nutricionista/avaliacoes/:assessmentId" element={<Dashboard />} />
         </Route>
       </Routes>
     </BrowserRouter>

@@ -3,7 +3,7 @@ import type { Resource } from '../../shared/api/shared-admin';
 export interface Field {
   key: string;
   label: string;
-  type?: 'email' | 'number' | 'datetime-local' | 'textarea' | 'json' | 'checkbox';
+  type?: 'email' | 'number' | 'datetime-local' | 'textarea' | 'answers' | 'checkbox';
   options?: ReadonlyArray<readonly [string, string]>;
   optional?: boolean;
   max?: number;
@@ -51,7 +51,7 @@ export const sections: Record<Resource, { label: string; description: string; fi
     label: 'Avaliações', description: 'Consulta as respostas e os relatórios associados a cada lead.',
     fields: [
       { key: 'leadId', label: 'Contacto', type: 'number' },
-      { key: 'answers', label: 'Respostas em JSON', type: 'json' },
+      { key: 'answers', label: 'Respostas ao questionário', type: 'answers' },
       { key: 'aiReport', label: 'Relatório educativo', type: 'textarea', optional: true, max: 20000 },
     ],
   },
