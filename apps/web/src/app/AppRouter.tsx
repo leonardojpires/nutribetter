@@ -3,6 +3,7 @@ import { AuthPage } from '../features/auth/AuthPage';
 import { useSession } from '../features/auth/SessionContext';
 import { SiteLayout } from '../shared/layout/SiteLayout';
 import { Dashboard } from '../features/admin/Dashboard';
+import { QuestionnairePage } from '../features/questionnaire/QuestionnairePage';
 
 function HomePage() {
   const { user, loading } = useSession();
@@ -11,24 +12,25 @@ function HomePage() {
       <main>
         <section className="hero content-width">
           <div className="hero-copy">
-            <p className="eyebrow">Acompanhamento nutricional</p>
-            <h1>Comer melhor na semana <em>que realmente tens.</em></h1>
-            <p className="intro">Entre o trabalho, as compras e o que já tens no frigorífico, nem sempre é fácil decidir o que comer. Em consulta, partimos da tua rotina para encontrar mudanças que consigas pôr em prática.</p>
-            <a className="action" href="#como-funciona">Ver o que trabalhamos em consulta</a>
+            <p className="eyebrow">Um primeiro passo, ao teu ritmo</p>
+            <h1>O que te ajudaria a comer <em>melhor no dia a dia?</em></h1>
+            <p className="intro">Responde a algumas perguntas rápidas sobre os teus hábitos e objetivos. No final, recebes uma perspetiva inicial com ideias gerais para começares a refletir sobre a tua rotina.</p>
+            <Link className="action" to="/questionario">Começar o questionário <span aria-hidden="true">→</span></Link>
+            <p className="hero-note">Gratuito · Demora cerca de 3 minutos</p>
           </div>
         </section>
         <section className="process content-width" id="como-funciona" aria-labelledby="process-title">
-          <h2 id="process-title">O que queres simplificar à mesa?</h2>
+          <h2 id="process-title">Pequenas mudanças começam por perceber a tua rotina</h2>
           <div className="process-list">
-            <article><h3>«Chego tarde e nunca sei o que fazer para jantar.»</h3><p>Podemos pensar em dois ou três jantares rápidos a partir dos ingredientes que já costumas comprar.</p></article>
-            <article><h3>«Almoço fora quase todos os dias.»</h3><p>Podemos olhar para as ementas dos sítios onde almoças e conversar sobre as opções que te deixam satisfeito.</p></article>
-            <article><h3>«Ao fim de semana, a minha rotina muda toda.»</h3><p>Na consulta seguinte, revemos o que funcionou durante a semana e adaptamos o plano aos dias com outros horários.</p></article>
+            <article><h3>«Chego tarde e nunca sei o que fazer para jantar.»</h3><p>O questionário ajuda-te a reparar onde a tua semana se torna mais difícil e por onde poderias começar.</p></article>
+            <article><h3>«Almoço fora quase todos os dias.»</h3><p>As tuas respostas dão contexto aos teus hábitos e ao que gostarias de mudar, sem fórmulas iguais para toda a gente.</p></article>
+            <article><h3>«Ao fim de semana, a minha rotina muda toda.»</h3><p>Recebes sugestões educativas gerais para refletir. Para um acompanhamento adaptado a ti, podes marcar uma consulta.</p></article>
           </div>
         </section>
         <section className="account-band">
           <div className="content-width account-content">
-            <div><h2>A tua conta</h2>{!user && !loading && <p>Cria uma conta ou entra com o teu email.</p>}</div>
-            <Link className="action" to="/autenticacao">Aceder à conta</Link>
+            <div><h2>Queres começar?</h2><p>Leva poucos minutos e não precisas de criar uma conta.</p></div>
+            <Link className="action" to="/questionario">Responder ao questionário</Link>
           </div>
         </section>
       </main>
@@ -46,6 +48,7 @@ export function AppRouter() {
         <Route element={<SiteLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/autenticacao" element={<AuthPage />} />
+          <Route path="/questionario" element={<QuestionnairePage />} />
           <Route path="/dashboard/:resource?" element={<Dashboard />} />
         </Route>
       </Routes>

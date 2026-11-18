@@ -1,5 +1,9 @@
 # Work log
 
+## Questionnaire landing flow
+
+Reoriented the landing page around a short, free habits questionnaire. Added a hardcoded, client-only questionnaire route with progress, answer selection and a static completion summary. Responses stay in component state and are neither persisted nor sent.
+
 ## Dashboard feedback
 
 Replaced the inline delete confirmation with a native accessible dialog and moved create, update, delete, and request error feedback into dismissible success/error toasts.
