@@ -4,15 +4,9 @@ export interface Environment {
   readonly port: number;
   readonly webOrigin: string;
   readonly groq: {
-    readonly apiKey: string;
+    readonly apiKey: string | undefined;
     readonly model: string;
   };
-}
-
-function requiredString(source: NodeJS.ProcessEnv, key: string): string {
-  const value = source[key]?.trim();
-  if (!value) throw new Error(`Missing required environment variable: ${key}`);
-  return value;
 }
 
 function positivePort(source: NodeJS.ProcessEnv, key: string, fallback: number): number {
@@ -49,7 +43,7 @@ export function readEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
     port: positivePort(source, 'API_PORT', 3000),
     webOrigin: source.WEB_ORIGIN?.trim() || 'http://localhost:5173',
     groq: {
-      apiKey: requiredString(source, 'GROQ_API_KEY'),
+      apiKey: source.GROQ_API_KEY?.trim() || undefined,
       model: source.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b',
     },
   };

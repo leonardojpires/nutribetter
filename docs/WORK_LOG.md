@@ -1,5 +1,9 @@
 # Work log
 
+## Groq setup
+
+Confirmed that the API workspace already had the Groq SDK installed and pinned in the lockfile. Added a server-side client factory and documented its environment variables. Existing API features can start without a Groq key. No requests were sent to Groq.
+
 ## Questionnaire landing flow
 
 Reoriented the landing page around a short, free habits questionnaire. Added a hardcoded, client-only questionnaire route with progress, answer selection and a static completion summary. Responses stay in component state and are neither persisted nor sent.
