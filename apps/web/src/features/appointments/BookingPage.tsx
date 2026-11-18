@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { ApiError, apiRequest, jsonRequest } from '../../shared/api/gateway';
 import { useSession } from '../auth/SessionContext';
 
-interface Slot { startsAt: string; endsAt: string }
+interface Slot { nutritionistId: number; nutritionistName: string; startsAt: string; endsAt: string }
 
 function dateRange() {
   const from = new Date();
@@ -53,7 +53,7 @@ export function BookingPage() {
     setError('');
     try {
       await apiRequest<{ appointmentId: number }>('booking', jsonRequest('POST', {
-        name: form.get('name'), email: form.get('email'), startsAt: selection.startsAt,
+        nutritionistId: selection.nutritionistId, name: form.get('name'), email: form.get('email'), startsAt: selection.startsAt,
       }));
       setConfirmed(true);
       setSlots((current) => current.filter((slot) => slot.startsAt !== selection.startsAt));
@@ -93,7 +93,8 @@ export function BookingPage() {
               <h3>{day}</h3><div>{options.map((slot) => <button type="button" key={slot.startsAt}
                 aria-pressed={selection?.startsAt === slot.startsAt} className="booking-slot"
                 onClick={() => { setSelection(slot); setError(''); }}>
-                {slotTime(slot.startsAt)}
+                {slotTime(slot.startsAt)}{slots.some((other) => other.startsAt === slot.startsAt && other.nutritionistId !== slot.nutritionistId)
+                  ? ` · ${slot.nutritionistName}` : ''}
               </button>)}</div>
             </section>)}</div>
           ) : <p className="booking-empty">De momento não há horários disponíveis. Volta a consultar em breve.</p>}

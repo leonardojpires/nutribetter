@@ -17,7 +17,8 @@ export function isAvailabilityWindowAllowed(startsAt: Date, endsAt: Date) {
   const overlapsLunch = startMinutes < 14 * 60 && endMinutes > 12 * 60 + 30;
   return start.year === end.year && start.month === end.month && start.day === end.day &&
     startMinutes >= 9 * 60 && endMinutes <= 18 * 60 &&
-    !overlapsLunch && start.second === '00' && end.second === '00' && startsAt < endsAt;
+    !overlapsLunch && startMinutes % 30 === 0 && endMinutes % 30 === 0 &&
+    start.second === '00' && end.second === '00' && startsAt < endsAt;
 }
 
 export function isAppointmentStartAllowed(scheduledAt: Date) {
