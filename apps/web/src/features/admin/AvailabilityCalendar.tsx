@@ -20,6 +20,13 @@ function localInput(date: Date) {
   return `${dateKey(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
+function lisbonParts(date: Date) {
+  return Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(date).map(({ type, value }) => [type, value]));
+}
+
 export function AvailabilityCalendar({ start }: { start: string }) {
   const initial = start ? new Date(start) : new Date();
   const [selectedDay, setSelectedDay] = useState(start ? start.slice(0, 10) : '');
@@ -29,8 +36,12 @@ export function AvailabilityCalendar({ start }: { start: string }) {
   const index = month.getMonth();
   const offset = (month.getDay() + 6) % 7;
   const days = new Date(year, index + 1, 0).getDate();
-  const today = dateKey(new Date());
-  const startDate = selectedDay && time ? new Date(`${selectedDay}T${time}`) : null;
+  const current = lisbonParts(new Date());
+  const today = `${current.year}-${current.month}-${current.day}`;
+  const currentTime = `${current.hour}:${current.minute}`;
+  const visibleTimes = selectedDay === today ? times.filter((option) => option > currentTime) : times;
+  const selectedTime = visibleTimes.includes(time) ? time : '';
+  const startDate = selectedDay && selectedTime ? new Date(`${selectedDay}T${selectedTime}`) : null;
   const endDate = startDate ? new Date(startDate.getTime() + 60 * 60_000) : null;
 
   return (
@@ -55,8 +66,8 @@ export function AvailabilityCalendar({ start }: { start: string }) {
             disabled={day < today} onClick={() => setSelectedDay(day)}>{i + 1}</button>;
         })}
       </div>
-      <label className="availability-time">Hora da consulta<select required value={time} onChange={(event) => setTime(event.target.value)}>
-        <option value="">Seleciona uma hora</option>{times.map((option) => <option key={option} value={option}>{option}</option>)}
+      <label className="availability-time">Hora da consulta<select required value={selectedTime} onChange={(event) => setTime(event.target.value)}>
+        <option value="">Seleciona uma hora</option>{visibleTimes.map((option) => <option key={option} value={option}>{option}</option>)}
       </select></label>
       <p id="availability-time-help" className="availability-duration">Formato 24 horas. Consultas de 60 minutos; sem marcações entre as 12:30 e as 14:00.</p>
       <input type="hidden" name="startsAt" value={startDate ? localInput(startDate) : ''} />

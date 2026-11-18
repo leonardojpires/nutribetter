@@ -23,6 +23,7 @@ function slotTime(value: string) {
 export function BookingPage() {
   const { user } = useSession();
   const [slots, setSlots] = useState<Slot[]>([]);
+  const [nutritionistId, setNutritionistId] = useState('');
   const [selection, setSelection] = useState<Slot | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -56,7 +57,6 @@ export function BookingPage() {
         nutritionistId: selection.nutritionistId, name: form.get('name'), email: form.get('email'), startsAt: selection.startsAt,
       }));
       setConfirmed(true);
-      setSlots((current) => current.filter((slot) => slot.startsAt !== selection.startsAt));
       setSelection(null);
     } catch (cause) {
       setError(cause instanceof ApiError ? cause.message : 'Não foi possível concluir a marcação. Tenta novamente.');
@@ -69,7 +69,9 @@ export function BookingPage() {
     }
   }
 
-  const grouped = slots.reduce<Record<string, Slot[]>>((groups, slot) => {
+  const nutritionists = new Map(slots.map((slot) => [String(slot.nutritionistId), slot.nutritionistName]));
+  const grouped = slots.filter((slot) => String(slot.nutritionistId) === nutritionistId)
+    .reduce<Record<string, Slot[]>>((groups, slot) => {
     const day = slotDate(slot.startsAt);
     (groups[day] ??= []).push(slot);
     return groups;
@@ -87,17 +89,32 @@ export function BookingPage() {
           <h2>Pedido de consulta enviado</h2>
           <p>O nutricionista irá confirmar a tua marcação por email.</p>
         </div> : <>
-          <h2>Horários disponíveis</h2>
-          {loading ? <p role="status">A carregar horários…</p> : Object.keys(grouped).length ? (
+          {(nutritionists.size > 0 || nutritionistId) && (
+            <label className="booking-professional">
+              Nutricionista
+              <select value={nutritionistId} disabled={busy || loading} onChange={(event) => {
+                setNutritionistId(event.target.value);
+                setSelection(null);
+                setError('');
+              }}>
+                <option value="">Escolhe um nutricionista</option>
+                {nutritionistId && !nutritionists.has(nutritionistId) &&
+                  <option value={nutritionistId}>Profissional sem horários livres</option>}
+                {Array.from(nutritionists, ([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+          )}
+          {nutritionistId && <h2>Horários disponíveis</h2>}
+          {loading ? <p role="status">A carregar disponibilidades…</p> : Object.keys(grouped).length ? (
             <div className="booking-days">{Object.entries(grouped).map(([day, options]) => <section className="booking-day" key={day}>
               <h3>{day}</h3><div>{options.map((slot) => <button type="button" key={slot.startsAt}
-                aria-pressed={selection?.startsAt === slot.startsAt} className="booking-slot"
+                aria-pressed={selection?.startsAt === slot.startsAt} className="booking-slot" disabled={busy}
                 onClick={() => { setSelection(slot); setError(''); }}>
-                {slotTime(slot.startsAt)}{slots.some((other) => other.startsAt === slot.startsAt && other.nutritionistId !== slot.nutritionistId)
-                  ? ` · ${slot.nutritionistName}` : ''}
+                {slotTime(slot.startsAt)}
               </button>)}</div>
             </section>)}</div>
-          ) : <p className="booking-empty">De momento não há horários disponíveis. Volta a consultar em breve.</p>}
+          ) : (nutritionistId || !nutritionists.size) && !error &&
+            <p className="booking-empty">De momento não há horários disponíveis. Volta a consultar em breve.</p>}
           {selection && <form className="booking-form" onSubmit={reserve} aria-busy={busy}>
             <p>Horário escolhido: <strong>{slotDate(selection.startsAt)} às {slotTime(selection.startsAt)}</strong></p>
             <label>Nome<input name="name" autoComplete="name" defaultValue={user?.name ?? ''} maxLength={150} required /></label>

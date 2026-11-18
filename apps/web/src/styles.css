@@ -329,6 +329,8 @@ button:disabled { opacity: 0.6; }
 }
 
 .booking-page { padding-block: 1.25rem 4rem; }
+.booking-professional { display: grid; gap: 0.4rem; max-width: 24rem; margin-bottom: 1.25rem; }
+.booking-professional select { min-height: 44px; padding: 0.5rem; border: 1px solid #78877b; border-radius: 0.4rem; background: white; }
 .booking-card { width: min(100%, 48rem); margin: 1rem auto; padding: clamp(1.25rem, 5vw, 2.5rem); border: 1px solid #d4ded2; border-radius: 0.75rem; background: #fdfcf8; }
 .booking-card h1 { max-width: 18ch; margin-block: 0.5rem 0.75rem; font-size: clamp(2rem, 7vw, 3.5rem); }
 .booking-intro { max-width: 38rem; color: #4c5a50; line-height: 1.65; }

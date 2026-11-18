@@ -102,9 +102,17 @@ async function checkRelations(db: PoolConnection, resource: Resource, actor: num
       [actor, id ?? 0, fields.endsAt, fields.startsAt],
     );
     if (overlaps.length) throw new AdminConflict('Já existe disponibilidade nesse período.');
+
+    const [appointments] = await db.execute<RowDataPacket[]>(
+      `SELECT id FROM appointments
+       WHERE nutritionist_id = ? AND status IN ('PENDING', 'CONFIRMED', 'COMPLETED')
+         AND scheduled_at < ? AND DATE_ADD(scheduled_at, INTERVAL 60 MINUTE) > ?
+       LIMIT 1 FOR UPDATE`,
+      [actor, fields.endsAt, fields.startsAt],
+    );
+    if (appointments.length) throw new AdminConflict('Já existe uma consulta marcada nesse horário.');
   }
 }
-
 export function createAdminRepository(pool: Pool): AdminRepository {
   return {
     list: (resource, actor, after) => select(pool, resource, actor, after, true),
