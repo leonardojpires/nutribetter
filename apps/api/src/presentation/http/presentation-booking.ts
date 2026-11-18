@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
-import type { BookingRepository } from '../../application/application-booking.js';
+import type { BookingService } from '../../application/application-booking.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
-import { sessionUserId } from './presentation-session.js';
+import { HttpSession } from './presentation-session.js';
 
 const maxRangeMs = 32 * 86_400_000;
 
@@ -22,11 +22,18 @@ function parseStart(value: unknown): Date | null {
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/.test(start.toISOString()) ? start : null;
 }
 
-export function bookingHandlers(repository: BookingRepository, origin: string, users: UserRepository, secret: string) {
+export class BookingController {
+  constructor(
+    private readonly repository: BookingService,
+    private readonly origin: string,
+    private readonly users: UserRepository,
+    private readonly secret: string,
+  ) {}
+
   // Check the origin only when the request creates a booking.
-  const protect: RequestHandler = (req, res, next) => {
+  readonly protect: RequestHandler = (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.method === 'POST' && req.get('origin') !== origin) {
+    if (req.method === 'POST' && req.get('origin') !== this.origin) {
       res.status(403).json({ message: 'Não foi possível concluir esta ação.' });
       return;
     }
@@ -34,7 +41,7 @@ export function bookingHandlers(repository: BookingRepository, origin: string, u
   };
 
   // Limit the number of days queried in a single request.
-  const availability: RequestHandler = async (req, res) => {
+  readonly availability: RequestHandler = async (req, res) => {
     const from = parseDate(req.query.from);
     const to = parseDate(req.query.to);
 
@@ -42,17 +49,17 @@ export function bookingHandlers(repository: BookingRepository, origin: string, u
       res.status(400).json({ message: 'Escolhe um intervalo de datas válido.' });
       return;
     }
-    res.json({ slots: await repository.listAvailable(from, to) });
+    res.json({ slots: await this.repository.listAvailable(from, to) });
   };
 
-  const reserve: RequestHandler = async (req, res) => {
+  readonly reserve: RequestHandler = async (req, res) => {
     const { nutritionistId: requestedNutritionistId, startsAt, name: guestName, email: guestEmail } = req.body ?? {};
     const nutritionistId = Number(requestedNutritionistId);
     const scheduledAt = parseStart(startsAt);
 
     // Use the account contact details when the visitor is signed in.
-    const userId = sessionUserId(req.get('cookie'), secret);
-    const user = userId === null ? null : await users.findById(userId);
+    const userId = HttpSession.userId(req.get('cookie'), this.secret);
+    const user = userId === null ? null : await this.users.findById(userId);
     const name = user?.name ?? (typeof guestName === 'string' ? guestName.trim() : '');
     const email = user?.email ?? (typeof guestEmail === 'string' ? guestEmail.trim().toLowerCase() : '');
 
@@ -62,12 +69,11 @@ export function bookingHandlers(repository: BookingRepository, origin: string, u
       return;
     }
     // The repository checks again whether the slot can be reserved.
-    const appointmentId = await repository.reserve({ nutritionistId, name, email, scheduledAt });
+    const appointmentId = await this.repository.reserve({ nutritionistId, name, email, scheduledAt });
     if (!appointmentId) {
       res.status(409).json({ message: 'Este horário já não está disponível. Escolhe outro, por favor.' });
       return;
     }
     res.status(201).json({ appointmentId });
   };
-  return { protect, availability, reserve };
 }

@@ -2,22 +2,79 @@
 import { once } from 'node:events';
 import { test } from 'node:test';
 import jwt from 'jsonwebtoken';
-import { createApp } from '../dist/presentation/http/presentation-app.js';
-import { createAuthRouter } from '../dist/presentation/http/presentation-auth.js';
+import { HttpApplication } from '../dist/presentation/http/presentation-app.js';
+import { AuthController } from '../dist/presentation/http/presentation-auth.js';
+import { createBookingService } from '../dist/application/application-booking.js';
+import { MysqlBookingRepository } from '../dist/infrastructure/database/infrastructure-booking.js';
+import { MysqlLeadSubmissionRepository } from '../dist/infrastructure/database/infrastructure-lead-submission.js';
+import { createAuthService } from '../dist/application/application-auth.js';
+import { hashPassword, verifyPassword } from '../dist/infrastructure/infrastructure-password.js';
 import { createBookingRouter } from '../dist/routes/route-booking.js';
 import { createLeadRouter } from '../dist/routes/route-leads.js';
 import { createAdminRouter } from '../dist/routes/route-admin.js';
-import { requireNutritionist } from '../dist/presentation/http/presentation-admin.js';
-import { AdminConflict } from '../dist/application/application-admin.js';
-import { createAdminRepository } from '../dist/infrastructure/database/infrastructure-admin.js';
+import { NutritionistAuthorization } from '../dist/presentation/http/presentation-admin.js';
+import { AdminConflict, createAdminService } from '../dist/application/application-admin.js';
+import { MysqlAdminRepository } from '../dist/infrastructure/database/infrastructure-admin.js';
 import { createReportEmail } from '../dist/infrastructure/email/infrastructure-report-email.js';
 import { AvailabilityWindow } from '../dist/domain/availability/domain-availability-window.js';
 import { AppointmentTime } from '../dist/domain/appointments/domain-appointment-time.js';
 import { User } from '../dist/domain/users/domain-users.js';
-import { createUserRepository } from '../dist/infrastructure/database/infrastructure-users.js';
+import { MysqlUserRepository } from '../dist/infrastructure/database/infrastructure-users.js';
 
 const origin = 'http://localhost:5173';
 const secret = 'local-test-secret';
+
+test('booking service returns only free slots from repository data', async () => {
+  const from = new Date('2099-01-15T09:00:00Z');
+  const to = new Date('2099-01-15T12:00:00Z');
+  const store = new MysqlBookingRepository({
+    async execute(sql, params) {
+      if (sql.includes('FROM availability_windows')) {
+        return [[{ nutritionistId: 3, nutritionistName: 'Rita', startsAt: from, endsAt: to }]];
+      }
+
+      assert.match(sql, /FROM appointments/);
+      return [params[3].getUTCHours() === 10 ? [{ id: 12 }] : []];
+    },
+  });
+
+  const slots = await createBookingService(store).listAvailable(from, to);
+  assert.deepEqual(slots.map(({ startsAt }) => startsAt), [
+    '2099-01-15T09:00:00.000Z', '2099-01-15T11:00:00.000Z',
+  ]);
+});
+
+test('lead repository rolls back duplicate submissions and commits the lead and assessment together', async () => {
+  const actions = [];
+  let affectedRows = 0;
+  const repository = new MysqlLeadSubmissionRepository({
+    async getConnection() {
+      return {
+        async query() {},
+        async beginTransaction() { actions.push('begin'); },
+        async rollback() { actions.push('rollback'); },
+        async commit() { actions.push('commit'); },
+        release() { actions.push('release'); },
+        async execute(sql) {
+          if (sql.startsWith('UPDATE users')) return [{ affectedRows }];
+          if (sql.startsWith('INSERT INTO leads ')) {
+            actions.push('lead');
+            return [{ insertId: 5 }];
+          }
+          assert.match(sql, /^INSERT INTO lead_assessments /);
+          actions.push('assessment');
+          return [{ insertId: 6 }];
+        },
+      };
+    },
+  });
+  const input = { name: 'Ana', email: 'ana@example.com', marketingConsent: false, answers: {}, report: 'Resumo' };
+
+  assert.equal(await repository.save(input, 1), false);
+  affectedRows = 1;
+  assert.equal(await repository.save(input, 1), true);
+  assert.deepEqual(actions, ['begin', 'rollback', 'release', 'begin', 'lead', 'assessment', 'commit', 'release']);
+});
 
 test('appointment creation defaults to pending and preserves confirmation behavior', () => {
   const startsAt = new Date('2030-01-15T09:00:00Z');
@@ -48,7 +105,7 @@ test('questionnaire delivery runs only after a successful save and can fail inde
 });
 
 async function serve(t, routers) {
-  const server = createApp(...routers).listen(0, '127.0.0.1');
+  const server = new HttpApplication(...routers).app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const url = 'http://127.0.0.1:' + server.address().port + '/api';
@@ -76,7 +133,8 @@ test('registration starts a session and login and logout preserve the cookie con
     async findById(id) { return user?.id === id ? user : null; },
   };
 
-  const request = await serve(t, [createAuthRouter(users, secret, origin, false)]);
+  const auth = createAuthService(users, hashPassword, verifyPassword);
+  const request = await serve(t, [new AuthController(auth, secret, origin, false).router]);
   const form = { name: ' Ana ', email: ' ANA@example.com ', password: 'example-password' };
   assert.equal((await request('/auth/register', 'POST', form, undefined, 'http://example.com')).status, 403);
   assert.equal((await request('/auth/register', 'POST', { ...form, password: 'short' })).status, 400);
@@ -177,7 +235,7 @@ test('admin routes preserve authorization, validation, CRUD responses and confli
     });
   } };
 
-  const router = createAdminRouter(repository, requireNutritionist(users, secret, origin));
+  const router = createAdminRouter(repository, new NutritionistAuthorization(users, secret, origin).require);
   const request = await serve(t, [undefined, router]);
   const cookie = 'nutricao_session=' + jwt.sign({}, secret, { subject: '3' });
 
@@ -198,7 +256,7 @@ test('admin routes preserve authorization, validation, CRUD responses and confli
 });
 
 test('user repository loads a domain user and maps the database questionnaire flag', async () => {
-  const repository = createUserRepository({
+  const repository = new MysqlUserRepository({
     async execute(_sql, values) {
       if (values[0] !== 3) return [[]];
       return [[{
@@ -240,7 +298,7 @@ test('appointment confirmation sends one email after the database commit', async
       assert.fail(sql);
     },
   };
-  const repository = createAdminRepository({ async getConnection() { return connection; } }, async (email) => {
+  const repository = createAdminService(new MysqlAdminRepository({ async getConnection() { return connection; } }), async (email) => {
     assert.equal(committed, true);
     sent.push(email);
   });

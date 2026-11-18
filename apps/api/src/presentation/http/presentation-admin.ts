@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
-import { AdminConflict, type AdminRepository, type Fields, type Resource } from '../../application/application-admin.js';
+import { AdminConflict, type AdminService, type Fields, type Resource } from '../../application/application-admin.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
-import { sessionUserId } from './presentation-session.js';
+import { HttpSession } from './presentation-session.js';
 import { Appointment } from '../../domain/appointments/domain-appointment.js';
 import { AvailabilityWindow } from '../../domain/availability/domain-availability-window.js';
 
@@ -76,16 +76,18 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
   }
 }
 
-export function requireNutritionist(users: UserRepository, secret: string, origin: string): RequestHandler {
-  return async (req, res, next) => {
+export class NutritionistAuthorization {
+  constructor(private readonly users: UserRepository, private readonly secret: string, private readonly origin: string) {}
+
+  readonly require: RequestHandler = async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.get('origin') !== origin) {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.get('origin') !== this.origin) {
       res.status(403).json({ message: 'Origem inválida.' });
       return;
     }
     // Resolve the session and enforce the nutritionist role.
-    const id = sessionUserId(req.get('cookie'), secret);
-    const user = id === null ? null : await users.findById(id);
+    const id = HttpSession.userId(req.get('cookie'), this.secret);
+    const user = id === null ? null : await this.users.findById(id);
     if (!user || !user.isNutritionist()) {
       res.status(user ? 403 : 401).json({ message: 'Acesso reservado ao nutricionista.' });
       return;
@@ -95,18 +97,20 @@ export function requireNutritionist(users: UserRepository, secret: string, origi
   };
 }
 
-export const handleAdminConflict: ErrorRequestHandler = (error, _req, res, next) => {
-  if (!(error instanceof AdminConflict)) {
+export class AdminController {
+  static readonly handleConflict: ErrorRequestHandler = (error, _req, res, next) => {
+    if (!(error instanceof AdminConflict)) {
     next(error);
     return;
-  }
+    }
 
-  res.status(409).json({ message: error.message });
-};
+    res.status(409).json({ message: error.message });
+  };
 
-export function adminHandlers(repository: AdminRepository, resource: Resource) {
+  constructor(private readonly repository: AdminService, private readonly resource: Resource) {}
+
   // Return one page and the cursor for the next request.
-  const list: RequestHandler = async (req, res) => {
+  readonly list: RequestHandler = async (req, res) => {
     const after = req.query.after;
     const afterId = after === undefined || after === '0' ? 0 : identifier(after);
     if (afterId === null) {
@@ -114,19 +118,19 @@ export function adminHandlers(repository: AdminRepository, resource: Resource) {
       return;
     }
 
-    const items = await repository.list(resource, res.locals.nutritionistId, afterId);
+    const items = await this.repository.list(this.resource, res.locals.nutritionistId, afterId);
     res.json({ items, nextAfter: items.length === 100 ? items[99].id : null });
   };
 
   // Read a single record within the current nutritionist scope.
-  const find: RequestHandler = async (req, res) => {
+  readonly find: RequestHandler = async (req, res) => {
     const id = identifier(req.params.id);
     if (id === null) {
       res.status(400).json({ message: 'Identificador inválido.' });
       return;
     }
 
-    const record = await repository.find(resource, res.locals.nutritionistId, id);
+    const record = await this.repository.find(this.resource, res.locals.nutritionistId, id);
     if (!record) {
       res.status(404).json({ message: 'Registo não encontrado.' });
       return;
@@ -136,14 +140,14 @@ export function adminHandlers(repository: AdminRepository, resource: Resource) {
   };
 
   // Delete a scoped record and let MySQL cascade to its dependents.
-  const remove: RequestHandler = async (req, res) => {
+  readonly remove: RequestHandler = async (req, res) => {
     const id = identifier(req.params.id);
     if (id === null) {
       res.status(400).json({ message: 'Identificador inválido.' });
       return;
     }
 
-    const removed = await repository.remove(resource, res.locals.nutritionistId, id);
+    const removed = await this.repository.remove(this.resource, res.locals.nutritionistId, id);
     if (!removed) {
       res.status(404).json({ message: 'Registo não encontrado.' });
       return;
@@ -152,7 +156,7 @@ export function adminHandlers(repository: AdminRepository, resource: Resource) {
     res.status(204).end();
   };
 
-  function save(action: 'create' | 'update'): RequestHandler {
+  private save(action: 'create' | 'update'): RequestHandler {
     return async (req, res) => {
       const id = action === 'create' ? null : identifier(req.params.id);
       if (action === 'update' && id === null) {
@@ -162,15 +166,15 @@ export function adminHandlers(repository: AdminRepository, resource: Resource) {
 
       // Allow appointment status changes without requiring the full edit form.
       const status = req.body?.status;
-      const statusOnly = resource === 'appointments' && action === 'update' &&
+      const statusOnly = this.resource === 'appointments' && action === 'update' &&
         req.body && Object.keys(req.body).length === 1 && Appointment.isStatus(status);
-      const fields = statusOnly ? { status } : parseFields(resource, req.body);
+      const fields = statusOnly ? { status } : parseFields(this.resource, req.body);
       if (!fields) {
         res.status(400).json({ message: 'Revê os campos do registo.' });
         return;
       }
 
-      const record = await repository.save(resource, res.locals.nutritionistId, id, fields);
+      const record = await this.repository.save(this.resource, res.locals.nutritionistId, id, fields);
       if (!record) {
         res.status(404).json({ message: 'Registo não encontrado.' });
         return;
@@ -180,5 +184,6 @@ export function adminHandlers(repository: AdminRepository, resource: Resource) {
     };
   }
 
-  return { list, find, remove, create: save('create'), update: save('update') };
+  readonly create = this.save('create');
+  readonly update = this.save('update');
 }

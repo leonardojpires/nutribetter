@@ -1,7 +1,8 @@
+import { createSubmitQuestionnaire } from '../../application/application-lead-submission.js';
 import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
 import type { GenerateReport, LeadSubmission, SaveLeadSubmission, SendReport } from '../../application/application-lead-submission.js';
-import { sessionUserId } from './presentation-session.js';
+import { HttpSession } from './presentation-session.js';
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -45,56 +46,65 @@ function parseAnswers(value: unknown): Answers | null {
   return valid ? answers : null;
 }
 
-export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: string, generate: GenerateReport, sendReport: SendReport) {
-  // Keep previews in memory until they are submitted or expire.
-  const drafts = new Map<string, Draft>();
-  const submitQuestionnaire = createSubmitQuestionnaire(save, sendReport);
-  let reportsInProgress = 0;
+export class LeadController {
+  private readonly drafts = new Map<string, Draft>();
+  private reportsInProgress = 0;
+  private readonly submitQuestionnaire: ReturnType<typeof createSubmitQuestionnaire>;
+
+  constructor(
+    save: SaveLeadSubmission,
+    private readonly origin: string,
+    private readonly secret: string,
+    private readonly generate: GenerateReport,
+    sendReport: SendReport,
+  ) {
+    this.submitQuestionnaire = createSubmitQuestionnaire(save, sendReport);
+  }
 
   // Require the configured web origin for questionnaire requests.
-  const protect: RequestHandler = (req, res, next) => {
+  readonly protect: RequestHandler = (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.get('origin') !== origin) {
+    if (req.get('origin') !== this.origin) {
       res.status(403).json({ message: 'Origem inválida.' });
       return;
     }
     next();
   };
 
-  const preview: RequestHandler = async (req, res) => {
+  readonly preview: RequestHandler = async (req, res) => {
     const answers = parseAnswers(object(req.body).answers);
     if (!answers) {
       res.status(400).json({ message: 'Revê as respostas ao questionário.' });
       return;
     }
 
-    const userId = sessionUserId(req.get('cookie'), secret);
+    const userId = HttpSession.userId(req.get('cookie'), this.secret);
     // Clear expired drafts before applying the memory and concurrency limits.
     const now = Date.now();
-    for (const [token, draft] of drafts) {
-      if (!draft.saving && draft.expires <= now) drafts.delete(token);
+    for (const [token, draft] of this.drafts) {
+      if (!draft.saving && draft.expires <= now) this.drafts.delete(token);
     }
 
-    if (reportsInProgress >= 5 || drafts.size + reportsInProgress >= 500) {
+    if (this.reportsInProgress >= 5 || this.drafts.size + this.reportsInProgress >= 500) {
       res.status(429).json({ message: 'Há muitos pedidos. Tenta novamente daqui a pouco.' });
       return;
     }
     // Reserve capacity while the report generator runs.
-    reportsInProgress++;
+    this.reportsInProgress++;
     try {
-      const generatedReport = await generate(answers);
+      const generatedReport = await this.generate(answers);
       const token = randomUUID();
-      drafts.set(token, { answers, ...generatedReport, userId, expires: Date.now() + draftLifetime, saving: false });
-      setTimeout(() => drafts.delete(token), draftLifetime).unref();
+      this.drafts.set(token, { answers, ...generatedReport, userId, expires: Date.now() + draftLifetime, saving: false });
+      setTimeout(() => this.drafts.delete(token), draftLifetime).unref();
       res.json({ preview: generatedReport.preview, token });
     } catch {
       res.status(503).json({ message: 'Não foi possível gerar o relatório. Tenta novamente.' });
     } finally {
-      reportsInProgress--;
+      this.reportsInProgress--;
     }
   };
 
-  const submit: RequestHandler = async (req, res) => {
+  readonly submit: RequestHandler = async (req, res) => {
     const body = object(req.body);
     const name = field(body.name, 150);
     const email = field(body.email, 255).toLowerCase();
@@ -102,8 +112,8 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
     const token = field(body.token, 36);
 
     // A preview belongs to the session that created it and is single use.
-    const draft = drafts.get(token);
-    const userId = sessionUserId(req.get('cookie'), secret);
+    const draft = this.drafts.get(token);
+    const userId = HttpSession.userId(req.get('cookie'), this.secret);
     if (!draft || draft.userId !== userId || draft.expires <= Date.now() || draft.saving) {
       res.status(410).json({ message: 'A prévia já não está disponível. Gera uma nova prévia.' });
       return;
@@ -115,9 +125,9 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
 
     // Block duplicate submissions until this attempt finishes.
     draft.saving = true;
-    let outcome: Awaited<ReturnType<typeof submitQuestionnaire>>;
+    let outcome: Awaited<ReturnType<typeof this.submitQuestionnaire>>;
     try {
-      outcome = await submitQuestionnaire({ name, email, marketingConsent, token, draft, userId });
+      outcome = await this.submitQuestionnaire({ name, email, marketingConsent, token, draft, userId });
     } catch (error) {
       console.error('[leads] Submission failed before email delivery.', {
         type: error instanceof Error ? error.name : typeof error,
@@ -127,7 +137,7 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
       return;
     }
 
-    drafts.delete(token);
+    this.drafts.delete(token);
     if (!outcome) {
       res.status(409).json({ message: 'Já respondeu ao questionário' });
       return;
@@ -135,6 +145,4 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
 
     res.status(201).json({ submitted: true, userId, emailAccepted: outcome.emailAccepted });
   };
-  return { protect, preview, submit };
 }
-import { createSubmitQuestionnaire } from '../../application/application-lead-submission.js';

@@ -1,17 +1,21 @@
-import { createApp } from './presentation/http/presentation-app.js';
+import { createBookingService } from './application/application-booking.js';
+import { createAuthService } from './application/application-auth.js';
+import { hashPassword, verifyPassword } from './infrastructure/infrastructure-password.js';
+import { createAdminService } from './application/application-admin.js';
+import { HttpApplication } from './presentation/http/presentation-app.js';
 import { readDatabaseUrl, readEnvironment } from './infrastructure/config/infrastructure-env.js';
 import { createEnzonicPool } from './infrastructure/database/infrastructure-pool.js';
-import { createUserRepository } from './infrastructure/database/infrastructure-users.js';
-import { createAuthRouter } from './presentation/http/presentation-auth.js';
-import { createAdminRepository } from './infrastructure/database/infrastructure-admin.js';
-import { requireNutritionist } from './presentation/http/presentation-admin.js';
+import { MysqlUserRepository } from './infrastructure/database/infrastructure-users.js';
+import { AuthController } from './presentation/http/presentation-auth.js';
+import { MysqlAdminRepository } from './infrastructure/database/infrastructure-admin.js';
+import { NutritionistAuthorization } from './presentation/http/presentation-admin.js';
 import { createAdminRouter } from './routes/route-admin.js';
 import { createLeadRouter } from './routes/route-leads.js';
-import { createLeadSubmissionRepository } from './infrastructure/database/infrastructure-lead-submission.js';
+import { MysqlLeadSubmissionRepository } from './infrastructure/database/infrastructure-lead-submission.js';
 import { createQuestionnaireReport } from './infrastructure/groq/infrastructure-questionnaire-report.js';
 import { createReportEmail } from './infrastructure/email/infrastructure-report-email.js';
 import { createAppointmentEmail } from './infrastructure/email/infrastructure-appointment-email.js';
-import { createBookingRepository } from './infrastructure/database/infrastructure-booking.js';
+import { MysqlBookingRepository } from './infrastructure/database/infrastructure-booking.js';
 import { createBookingRouter } from './routes/route-booking.js';
 
 // Read server settings before creating external clients.
@@ -25,24 +29,26 @@ if (!secret || Buffer.byteLength(secret) < 32) {
 // Share the database pool and user repository across the routers.
 const { webOrigin } = environment;
 const pool = createEnzonicPool(readDatabaseUrl());
-const users = createUserRepository(pool);
+const users = new MysqlUserRepository(pool);
 
 // Connect each HTTP workflow to its concrete dependencies.
-const auth = createAuthRouter(users, secret, webOrigin, environment.nodeEnv === 'production');
+const authService = createAuthService(users, hashPassword, verifyPassword);
+const auth = new AuthController(authService, secret, webOrigin, environment.nodeEnv === 'production').router;
 const admin = createAdminRouter(
-  createAdminRepository(pool, createAppointmentEmail()),
-  requireNutritionist(users, secret, webOrigin),
+  createAdminService(new MysqlAdminRepository(pool), createAppointmentEmail()),
+  new NutritionistAuthorization(users, secret, webOrigin).require,
 );
+const leadStore = new MysqlLeadSubmissionRepository(pool);
 const leads = createLeadRouter(
-  createLeadSubmissionRepository(pool),
+  leadStore.save.bind(leadStore),
   webOrigin,
   secret,
   createQuestionnaireReport(environment.groq),
   createReportEmail(),
 );
-const booking = createBookingRouter(createBookingRepository(pool), webOrigin, users, secret);
+const booking = createBookingRouter(createBookingService(new MysqlBookingRepository(pool)), webOrigin, users, secret);
 
-const app = createApp(auth, admin, leads, booking);
+const { app } = new HttpApplication(auth, admin, leads, booking);
 
 // Start accepting requests after wiring the API.
 app.listen(environment.port, environment.host, () => {
