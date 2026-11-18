@@ -23,7 +23,9 @@ function userMessage(status: number, message: string) {
   return 'Não foi possível concluir esta ação. Tenta novamente.';
 }
 
-const apiOrigin = import.meta.env.VITE_API_ORIGIN?.trim().replace(/\/$/, '') ?? '';
+const apiOrigin = (import.meta.env.VITE_API_ORIGIN?.trim() ?? '')
+  .replace(/\/$/, '')
+  .replace(/\/api$/i, '');
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
