@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useSession } from '../../features/auth/feature-SessionContext';
 
 export function SiteLayout() {
+  const { pathname } = useLocation();
   const { user, loading, submitSession } = useSession();
   const menu = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -28,6 +29,7 @@ export function SiteLayout() {
 
   return (
     <>
+      {pathname === '/' && <a className="skip-link" href="#conteudo-principal">Saltar para o conteúdo</a>}
       <header className="site-header">
         <div className="site-header-inner content-width">
         <Link className="wordmark" to="/">Nutribetter<span aria-hidden="true">.</span></Link>
