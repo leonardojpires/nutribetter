@@ -4,6 +4,7 @@ import { useSession } from '../features/auth/SessionContext';
 import { SiteLayout } from '../shared/layout/SiteLayout';
 import { Dashboard } from '../features/admin/Dashboard';
 import { QuestionnairePage } from '../features/questionnaire/QuestionnairePage';
+import { BookingPage } from '../features/appointments/BookingPage';
 
 function HomePage() {
   const { user, loading } = useSession();
@@ -51,6 +52,7 @@ export function AppRouter() {
           <Route path="/" element={<HomePage />} />
           <Route path="/autenticacao" element={<AuthPage />} />
           <Route path="/questionario" element={<QuestionnairePage />} />
+          <Route path="/agendar" element={<BookingPage />} />
           <Route path="/dashboard/:resource?" element={<Dashboard />} />
         </Route>
       </Routes>

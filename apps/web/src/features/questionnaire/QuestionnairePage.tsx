@@ -150,6 +150,7 @@ export function QuestionnairePage() {
           <p role="status">{emailAccepted
             ? 'O relatório completo foi enviado. Se não o encontrares, verifica também a pasta de spam.'
             : 'O relatório ficou guardado, mas não foi possível enviá-lo agora. Contacta-nos para o receberes.'}</p>
+          <Link className="booking-subtle-link" to="/agendar">Queres conversar sobre os teus objetivos? Marca uma consulta <span aria-hidden="true">→</span></Link>
           <Link className="action" to="/">Voltar ao início</Link>
         </section>
       )}

@@ -69,6 +69,11 @@ export function createReportEmail(source: NodeJS.ProcessEnv = process.env): Send
             </div>
             <h2 style="font-size:21px;margin:0 0 12px">Relatório completo</h2>
             ${report}
+            <div style="margin:28px 0;padding:20px;background:#f1efe6;border-radius:8px">
+              <h2 style="font-size:20px;margin:0 0 8px">Queres dar o próximo passo?</h2>
+              <p style="margin:0 0 16px;line-height:1.65">Se te fizer sentido conversar sobre os teus objetivos, escolhe um horário para uma primeira consulta, sem compromisso.</p>
+              <a href="${escapeHtml(source.WEB_ORIGIN?.trim() || 'http://localhost:5173')}/agendar" style="display:inline-block;padding:12px 18px;background:#315c48;color:#fff;text-decoration:none;border-radius:5px;font-weight:bold">Ver horários disponíveis</a>
+            </div>
             <p style="border-top:1px solid #d4ded2;padding-top:16px;font-size:14px">Este relatório é educativo e não substitui uma consulta com um nutricionista.</p>
           </div>
         </div></body></html>`,
