@@ -24,7 +24,25 @@ CREATE TABLE IF NOT EXISTS appointments (
   KEY ix_appointments_client_scheduled (client_id, scheduled_at),
   KEY ix_appointments_nutritionist_scheduled (nutritionist_id, scheduled_at),
   CONSTRAINT fk_appointments_client FOREIGN KEY (client_id) REFERENCES users (id),
-  CONSTRAINT fk_appointments_nutritionist FOREIGN KEY (nutritionist_id) REFERENCES users (id)
+  CONSTRAINT fk_appointments_nutritionist FOREIGN KEY (nutritionist_id) REFERENCES users (id),
+  CONSTRAINT chk_appointments_utc_business_bounds CHECK (
+    TIME(scheduled_at) >= '08:00:00' AND TIME(scheduled_at) <= '17:00:00'
+  ),
+  CONSTRAINT chk_appointments_lunch_break CHECK (
+    NOT (
+      (
+        (MONTH(scheduled_at) BETWEEN 4 AND 9 OR
+          (MONTH(scheduled_at) = 3 AND DAYOFMONTH(scheduled_at) >= DAYOFMONTH(LAST_DAY(CONCAT(YEAR(scheduled_at), '-03-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(scheduled_at), '-03-01'))) + 1) OR
+          (MONTH(scheduled_at) = 10 AND DAYOFMONTH(scheduled_at) < DAYOFMONTH(LAST_DAY(CONCAT(YEAR(scheduled_at), '-10-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(scheduled_at), '-10-01'))) + 1))
+        AND TIME(scheduled_at) < '13:00:00' AND TIME(scheduled_at) > '10:30:00'
+      ) OR (
+        NOT (MONTH(scheduled_at) BETWEEN 4 AND 9 OR
+          (MONTH(scheduled_at) = 3 AND DAYOFMONTH(scheduled_at) >= DAYOFMONTH(LAST_DAY(CONCAT(YEAR(scheduled_at), '-03-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(scheduled_at), '-03-01'))) + 1) OR
+          (MONTH(scheduled_at) = 10 AND DAYOFMONTH(scheduled_at) < DAYOFMONTH(LAST_DAY(CONCAT(YEAR(scheduled_at), '-10-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(scheduled_at), '-10-01'))) + 1))
+        AND TIME(scheduled_at) < '14:00:00' AND TIME(scheduled_at) > '11:30:00'
+      )
+    )
+  )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS follow_ups (
@@ -73,5 +91,23 @@ CREATE TABLE IF NOT EXISTS availability_windows (
   PRIMARY KEY (id),
   KEY ix_availability_nutritionist_start (nutritionist_id, starts_at),
   CONSTRAINT fk_availability_nutritionist FOREIGN KEY (nutritionist_id) REFERENCES users (id),
-  CONSTRAINT chk_availability_order CHECK (starts_at < ends_at)
+  CONSTRAINT chk_availability_order CHECK (starts_at < ends_at),
+  CONSTRAINT chk_availability_utc_business_bounds CHECK (
+    TIME(starts_at) >= '08:00:00' AND TIME(ends_at) <= '18:00:00'
+  ),
+  CONSTRAINT chk_availability_lunch_break CHECK (
+    NOT (
+      (
+        (MONTH(starts_at) BETWEEN 4 AND 9 OR
+          (MONTH(starts_at) = 3 AND DAYOFMONTH(starts_at) >= DAYOFMONTH(LAST_DAY(CONCAT(YEAR(starts_at), '-03-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(starts_at), '-03-01'))) + 1) OR
+          (MONTH(starts_at) = 10 AND DAYOFMONTH(starts_at) < DAYOFMONTH(LAST_DAY(CONCAT(YEAR(starts_at), '-10-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(starts_at), '-10-01'))) + 1))
+        AND TIME(starts_at) < '13:00:00' AND TIME(ends_at) > '11:30:00'
+      ) OR (
+        NOT (MONTH(starts_at) BETWEEN 4 AND 9 OR
+          (MONTH(starts_at) = 3 AND DAYOFMONTH(starts_at) >= DAYOFMONTH(LAST_DAY(CONCAT(YEAR(starts_at), '-03-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(starts_at), '-03-01'))) + 1) OR
+          (MONTH(starts_at) = 10 AND DAYOFMONTH(starts_at) < DAYOFMONTH(LAST_DAY(CONCAT(YEAR(starts_at), '-10-01'))) - DAYOFWEEK(LAST_DAY(CONCAT(YEAR(starts_at), '-10-01'))) + 1))
+        AND TIME(starts_at) < '14:00:00' AND TIME(ends_at) > '12:30:00'
+      )
+    )
+  )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

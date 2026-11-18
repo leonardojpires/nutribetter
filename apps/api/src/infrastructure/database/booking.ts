@@ -1,5 +1,6 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { BookingRepository, BookingSlot } from '../../application/booking.js';
+import { isAvailabilityWindowAllowed } from '../../domain/availability/business-hours.js';
 
 const slotMinutes = 60;
 
@@ -36,7 +37,9 @@ export function createBookingRepository(pool: Pool): BookingRepository {
                AND scheduled_at < ? AND DATE_ADD(scheduled_at, INTERVAL ? MINUTE) > ? LIMIT 1`,
             [nutritionistId, new Date(end), slotMinutes, new Date(start)],
           );
-          if (!taken.length) slots.push({ startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() });
+          if (!taken.length && isAvailabilityWindowAllowed(new Date(start), new Date(end))) {
+            slots.push({ startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() });
+          }
         }
       }
       return slots;
@@ -58,7 +61,9 @@ export function createBookingRepository(pool: Pool): BookingRepository {
            WHERE nutritionist_id = ? AND starts_at <= ? AND ends_at >= DATE_ADD(?, INTERVAL ? MINUTE) LIMIT 1 FOR UPDATE`,
           [nutritionistId, scheduledAt, scheduledAt, slotMinutes],
         );
-        if (!windows.length || scheduledAt.getTime() <= Date.now() || scheduledAt.getTime() % (slotMinutes * 60_000) !== 0) {
+        const endsAt = new Date(scheduledAt.getTime() + slotMinutes * 60_000);
+        if (!windows.length || scheduledAt.getTime() <= Date.now() || scheduledAt.getTime() % (slotMinutes * 60_000) !== 0 ||
+            !isAvailabilityWindowAllowed(scheduledAt, endsAt)) {
           await db.rollback();
           return null;
         }

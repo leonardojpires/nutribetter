@@ -3,9 +3,12 @@ import { useState } from 'react';
 const monthLabel = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' });
 const dayLabel = new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Lisbon' });
 const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-const times = Array.from({ length: 48 }, (_, index) => {
-  const hour = String(Math.floor(index / 2)).padStart(2, '0');
+const times = Array.from({ length: 17 }, (_, index) => {
+  const hour = String(9 + Math.floor(index / 2)).padStart(2, '0');
   return `${hour}:${index % 2 ? '30' : '00'}`;
+}).filter((time) => {
+  const minutes = Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  return !(minutes < 14 * 60 && minutes + 60 > 12 * 60 + 30);
 });
 
 function dateKey(date: Date) {
@@ -55,7 +58,7 @@ export function AvailabilityCalendar({ start }: { start: string }) {
       <label className="availability-time">Hora da consulta<select required value={time} onChange={(event) => setTime(event.target.value)}>
         <option value="">Seleciona uma hora</option>{times.map((option) => <option key={option} value={option}>{option}</option>)}
       </select></label>
-      <p id="availability-time-help" className="availability-duration">Formato 24 horas (HH:MM). Cada horário corresponde a uma consulta de 60 minutos. Podes adicionar outros horários no mesmo dia.</p>
+      <p id="availability-time-help" className="availability-duration">Formato 24 horas. Consultas de 60 minutos; sem marcações entre as 12:30 e as 14:00.</p>
       <input type="hidden" name="startsAt" value={startDate ? localInput(startDate) : ''} />
       <input type="hidden" name="endsAt" value={endDate ? localInput(endDate) : ''} />
     </div>

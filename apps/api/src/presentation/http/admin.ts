@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { AdminConflict, type AdminRepository, type Fields, type Resource } from '../../application/admin.js';
 import type { UserRepository } from '../../domain/users/users.js';
 import { sessionUserId } from './session.js';
+import { isAppointmentStartAllowed, isAvailabilityWindowAllowed } from '../../domain/availability/business-hours.js';
 
 function identifier(value: unknown): number | null {
   if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) return null;
@@ -42,6 +43,7 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
       const status = body.status ?? 'PENDING';
       const notes = text(body.notes, 10000);
       if (!clientId || !scheduledAt || (body.notes != null && notes === null) ||
+          !isAppointmentStartAllowed(scheduledAt) ||
           (status !== 'PENDING' && status !== 'CONFIRMED' && status !== 'CANCELLED' && status !== 'COMPLETED')) return null;
       return { clientId, scheduledAt, status, notes };
     }
@@ -61,7 +63,7 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
     case 'availability': {
       const startsAt = date(body.startsAt);
       const endsAt = date(body.endsAt);
-      return startsAt && endsAt && startsAt < endsAt ? { startsAt, endsAt } : null;
+      return startsAt && endsAt && isAvailabilityWindowAllowed(startsAt, endsAt) ? { startsAt, endsAt } : null;
     }
   }
 }
