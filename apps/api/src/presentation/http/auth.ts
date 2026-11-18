@@ -2,8 +2,8 @@ import { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import type { User, UserRepository } from '../../domain/users/users.js';
 import { hashPassword, verifyPassword } from '../../infrastructure/password.js';
+import { cookieName, sessionUserId } from './session.js';
 
-const cookieName = 'nutricao_session';
 const lifetime = 60 * 60 * 24;
 
 function profile(user: Pick<User, 'id' | 'name' | 'email' | 'role'>) {
@@ -59,18 +59,9 @@ export function createAuthRouter(users: UserRepository, secret: string, origin: 
   }
 
   router.get('/session', async (req, res) => {
-    const token = req.get('cookie')?.split(';').map((part) => part.trim())
-      .find((part) => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
-    let id = 0;
-    if (token) {
-      try {
-        const claims = jwt.verify(token, secret, { algorithms: ['HS256'] });
-        if (typeof claims !== 'string') id = Number(claims.sub);
-      } catch {
-        res.clearCookie(cookieName, cookie);
-      }
-    }
-    const user = Number.isSafeInteger(id) && id > 0 ? await users.findById(id) : null;
+    const id = sessionUserId(req.get('cookie'), secret);
+    const user = id === null ? null : await users.findById(id);
+    if (!user && req.get('cookie')) res.clearCookie(cookieName, cookie);
     res.json({ user: user ? profile(user) : null });
   });
 

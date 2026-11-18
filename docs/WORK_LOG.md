@@ -1,5 +1,9 @@
 # Work log
 
+## Administrative API
+
+Added MySQL repositories, HTTP handlers and separate routes for clients, appointments, follow-ups, leads, lead assessments and availability. Requests require a nutritionist session, and scheduling writes check overlapping appointments within a transaction. Added a migration for availability windows. The migration was not applied to the remote database.
+
 ## Authentication and public pages
 
 Added password registration and login, a cookie session and logout using the existing users schema. Connected the API to the Enzonic database URL and added the landing and authentication routes. No remote database changes were applied.

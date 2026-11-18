@@ -25,4 +25,4 @@ For a local development database, select it and run `SOURCE database/seeds/001_d
 
 The application uses the Enzonic `DATABASE_URL` and connects with TLS. The MySQL pool uses UTC conversion for date values.
 
-The reservation feature still needs a fixed appointment duration and a transaction strategy to prevent overlapping bookings.
+See [Administrative API](ADMIN.md) for the availability migration and the administrative booking rules.
