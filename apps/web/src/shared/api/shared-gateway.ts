@@ -1,5 +1,5 @@
 ﻿export class ApiError extends Error {
-  constructor(readonly status: number, readonly technicalMessage: string) {
+  constructor(readonly status: number, technicalMessage: string) {
     super(userMessage(status, technicalMessage));
   }
 }

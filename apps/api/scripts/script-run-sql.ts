@@ -5,6 +5,7 @@ import mysql from 'mysql2/promise';
 import { readDatabaseUrl } from '../src/infrastructure/config/infrastructure-env.js';
 
 async function main(): Promise<void> {
+  // Run only one of the three supported database operations.
   const operation = process.argv[2];
   if (operation !== 'schema' && operation !== 'migrations' && operation !== 'seeds') {
     throw new Error('Choose schema, migrations, or seeds.');
@@ -15,6 +16,7 @@ async function main(): Promise<void> {
     throw new Error('Seeds require NODE_ENV=development.');
   }
 
+  // Resolve SQL files from the repository and run them in filename order.
   const root = fileURLToPath(new URL('../../../database/', import.meta.url));
   const directory = operation === 'schema' ? root : join(root, operation);
   const files = operation === 'schema' ? ['schema.sql'] : (
@@ -33,6 +35,7 @@ async function main(): Promise<void> {
     throw new Error('Could not connect to MySQL. Check DATABASE_* settings.');
   });
 
+  // Stop on the first failed file and always close the database connection.
   try {
     for (const file of files) {
       const sql = await readFile(join(directory, file), 'utf8');

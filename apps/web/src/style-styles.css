@@ -175,29 +175,12 @@ button:disabled { opacity: 0.6; }
 .delete-dialog p { margin-block: 0.75rem 1.25rem; color: #4c5a50; }
 
 .availability-picker { display: grid; gap: 0.8rem; width: min(100%, 27rem); }
-.availability-range, .availability-hours {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-.availability-range button {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.55rem;
-  text-align: left;
-  border: 1px solid #9ba697;
-  border-radius: 0.4rem;
-  overflow-wrap: anywhere;
-}
-.availability-range span { font-size: 0.875rem; }
-.availability-range button[aria-pressed="true"] { border-color: #315c48; background: #e4ebdc; }
 .availability-month { display: flex; align-items: center; justify-content: space-between; }
 .availability-month button { width: 44px; min-height: 44px; font-size: 1.5rem; }
 .availability-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; }
 .availability-days span { text-align: center; color: #4c5a50; font-size: 0.75rem; }
 .availability-days button { min-height: 44px; border-radius: 0.35rem; }
 .availability-days button:hover, .availability-month button:hover { background: #efeadc; }
-.availability-days .in-range { background: #e4ebdc; }
 .availability-days button[aria-current="date"] { box-shadow: inset 0 0 0 1px #315c48; }
 .availability-days button[aria-pressed="true"] { background: #315c48; color: white; }
 

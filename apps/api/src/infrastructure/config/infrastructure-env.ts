@@ -9,19 +9,23 @@ export interface Environment {
   };
 }
 
-function positivePort(source: NodeJS.ProcessEnv, key: string, fallback: number): number {
-  const rawValue = source[key];
-  if (rawValue === undefined || rawValue.trim() === '') return fallback;
+// Use the local development port when API_PORT is unset or blank.
+function readPort(rawValue: string | undefined): number {
+  if (!rawValue?.trim()) return 3000;
+
   const value = Number(rawValue);
   if (!Number.isInteger(value) || value < 1 || value > 65535) {
-    throw new Error(`${key} must be an integer between 1 and 65535`);
+    throw new Error('API_PORT must be an integer between 1 and 65535');
   }
+
   return value;
 }
 
 export function readDatabaseUrl(source: NodeJS.ProcessEnv = process.env): string {
+  // The API and the SQL runner both connect to the configured MySQL database.
   const url = source.DATABASE_URL?.trim();
   if (!url) throw new Error('Missing required environment variable: DATABASE_URL');
+
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'mysql:') throw new Error();
@@ -32,6 +36,7 @@ export function readDatabaseUrl(source: NodeJS.ProcessEnv = process.env): string
 }
 
 export function readEnvironment(source: NodeJS.ProcessEnv = process.env): Environment {
+  // Reject an unknown environment before applying the server defaults.
   const nodeEnv = source.NODE_ENV ?? 'development';
   if (nodeEnv !== 'development' && nodeEnv !== 'production' && nodeEnv !== 'test') {
     throw new Error('NODE_ENV must be development, production, or test');
@@ -40,7 +45,7 @@ export function readEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
   return {
     nodeEnv,
     host: source.API_HOST?.trim() || '127.0.0.1',
-    port: positivePort(source, 'API_PORT', 3000),
+    port: readPort(source.API_PORT),
     webOrigin: source.WEB_ORIGIN?.trim() || 'http://localhost:5173',
     groq: {
       apiKey: source.GROQ_API_KEY?.trim() || undefined,

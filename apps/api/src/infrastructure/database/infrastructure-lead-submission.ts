@@ -1,23 +1,25 @@
-import type { Pool, ResultSetHeader } from 'mysql2/promise';
-import type { SaveLeadSubmission } from '../../application/application-lead-submission.js';
+import { MysqlRepository } from './infrastructure-base-repository.js';
+import type { ResultSetHeader } from 'mysql2/promise';
+import type { LeadSubmission, LeadSubmissionRepository } from '../../application/application-lead-submission.js';
 
-export function createLeadSubmissionRepository(pool: Pool): SaveLeadSubmission {
-  return async ({ name, email, marketingConsent, answers, report }, userId) => {
-    const connection = await pool.getConnection();
-    try {
-      await connection.query("SET SESSION time_zone = '+00:00'");
-      await connection.beginTransaction();
+// Persist questionnaire submissions in MySQL.
+export class MysqlLeadSubmissionRepository extends MysqlRepository implements LeadSubmissionRepository {
+  // Save the lead and assessment together and reject repeat submissions.
+  save({ name, email, marketingConsent, answers, report }: LeadSubmission, userId: number | null): Promise<boolean> {
+    return this.transaction(async (connection) => {
+      // Claim the submission for this account before creating the lead.
       if (userId !== null) {
         const [result] = await connection.execute<ResultSetHeader>(
           'UPDATE users SET questionnaire_answered = TRUE WHERE id = ? AND questionnaire_answered = FALSE',
           [userId],
         );
         if (result.affectedRows === 0) {
-          await connection.rollback();
           return false;
         }
       }
-      const [lead] = await connection.execute <ResultSetHeader>(
+
+      // Store the contact and assessment together in one transaction.
+      const [lead] = await connection.execute<ResultSetHeader>(
         "INSERT INTO leads (name, email, status, marketing_consent) VALUES (?, ?, 'NEW', ?)",
         [name, email, marketingConsent],
       );
@@ -25,13 +27,7 @@ export function createLeadSubmissionRepository(pool: Pool): SaveLeadSubmission {
         'INSERT INTO lead_assessments (lead_id, answers, ai_report) VALUES (?, ?, ?)',
         [lead.insertId, JSON.stringify(answers), report],
       );
-      await connection.commit();
       return true;
-    } catch (error) {
-      await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
-  };
+    }, (saved) => saved);
+  }
 }
