@@ -88,7 +88,9 @@ function RelationPicker({ field, value }: { field: Field; value: string }) {
       let after: number | null = 0;
       while (after !== null) {
         const page: Page = await adminApi.list(relationResources[field.key], after, controller.signal);
-        items.push(...page.items);
+        items.push(...(field.key === 'appointmentId'
+          ? page.items.filter((item) => item.status === 'COMPLETED')
+          : page.items));
         after = page.nextAfter;
       }
       setItems(items);
@@ -97,8 +99,12 @@ function RelationPicker({ field, value }: { field: Field; value: string }) {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [field.key]);
-  return <select name={field.key} required value={selectedValue} onChange={(event) => setSelectedValue(event.target.value)}>
-    <option value="">{loading ? 'A carregar…' : failed ? 'Não foi possível carregar as opções' : 'Selecionar'}</option>
+  const availableValue = items.some((item) => String(item.id) === selectedValue) ? selectedValue : '';
+  const placeholder = loading ? 'A carregar…' : failed ? 'Não foi possível carregar as opções'
+    : field.key === 'appointmentId' && !items.length ? 'Sem consultas concluídas' : 'Selecionar';
+
+  return <select name={field.key} required value={availableValue} onChange={(event) => setSelectedValue(event.target.value)}>
+    <option value="">{placeholder}</option>
     {items.map((item) => <option key={item.id} value={item.id}>{item.scheduledAt
       ? `${item.clientName ?? 'Cliente'} · ${new Date(String(item.scheduledAt)).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}`
       : String(item.name ?? 'Sem nome')}</option>)}
