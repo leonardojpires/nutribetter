@@ -6,6 +6,8 @@ import { createAuthRouter } from './presentation/http/auth.js';
 import { createAdminRepository } from './infrastructure/database/admin.js';
 import { requireNutritionist } from './presentation/http/admin.js';
 import { createAdminRouter } from './routes/admin.js';
+import { createLeadRouter } from './routes/leads.js';
+import { createLeadSubmissionRepository } from './infrastructure/database/lead-submission.js';
 
 const environment = readEnvironment();
 const secret = process.env.JWT_SECRET;
@@ -16,7 +18,8 @@ const pool = createEnzonicPool(readDatabaseUrl());
 const users = createUserRepository(pool);
 const auth = createAuthRouter(users, secret, environment.webOrigin, environment.nodeEnv === 'production');
 const admin = createAdminRouter(createAdminRepository(pool), requireNutritionist(users, secret, environment.webOrigin));
-const app = createApp(auth, admin);
+const leads = createLeadRouter(createLeadSubmissionRepository(pool), environment.webOrigin);
+const app = createApp(auth, admin, leads);
 
 app.listen(environment.port, environment.host, () => {
   console.log(`API listening at http://${environment.host}:${environment.port}`);

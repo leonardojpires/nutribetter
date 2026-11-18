@@ -1,0 +1,8 @@
+export interface LeadSubmission {
+  name: string;
+  email: string;
+  marketingConsent: boolean;
+  answers: Record<'goal' | 'routine' | 'meals' | 'breakfast', string>;
+}
+
+export type SaveLeadSubmission = (submission: LeadSubmission) => Promise<void>;

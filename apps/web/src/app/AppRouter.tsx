@@ -14,7 +14,7 @@ function HomePage() {
           <div className="hero-copy">
             <p className="eyebrow">Um primeiro passo, ao teu ritmo</p>
             <h1>O que te ajudaria a comer <em>melhor no dia a dia?</em></h1>
-            <p className="intro">Responde a algumas perguntas rápidas sobre os teus hábitos e objetivos. No final, recebes uma perspetiva inicial com ideias gerais para começares a refletir sobre a tua rotina.</p>
+            <p className="intro">Responde a algumas perguntas rápidas sobre os teus hábitos e objetivos. No final, podes partilhar as respostas com o nutricionista.</p>
             <Link className="action" to="/questionario">Começar o questionário <span aria-hidden="true">→</span></Link>
             <p className="hero-note">Gratuito · Demora cerca de 3 minutos</p>
           </div>
@@ -24,7 +24,7 @@ function HomePage() {
           <div className="process-list">
             <article><h3>«Chego tarde e nunca sei o que fazer para jantar.»</h3><p>O questionário ajuda-te a reparar onde a tua semana se torna mais difícil e por onde poderias começar.</p></article>
             <article><h3>«Almoço fora quase todos os dias.»</h3><p>As tuas respostas dão contexto aos teus hábitos e ao que gostarias de mudar, sem fórmulas iguais para toda a gente.</p></article>
-            <article><h3>«Ao fim de semana, a minha rotina muda toda.»</h3><p>Recebes sugestões educativas gerais para refletir. Para um acompanhamento adaptado a ti, podes marcar uma consulta.</p></article>
+            <article><h3>«Ao fim de semana, a minha rotina muda toda.»</h3><p>Identifica as situações em que te custa manter uma rotina e partilha-as com o nutricionista.</p></article>
           </div>
         </section>
         <section className="account-band">

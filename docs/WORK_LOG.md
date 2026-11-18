@@ -1,5 +1,9 @@
 # Work log
 
+## Public questionnaire submission
+
+Connected the contact step to `POST /api/leads`. The API validates the submission and stores the contact and answers in one MySQL transaction using the existing tables. Marketing consent is optional. Report generation and delivery remain future work.
+
 ## Groq setup
 
 Confirmed that the API workspace already had the Groq SDK installed and pinned in the lockfile. Added a server-side client factory and documented its environment variables. Existing API features can start without a Groq key. No requests were sent to Groq.

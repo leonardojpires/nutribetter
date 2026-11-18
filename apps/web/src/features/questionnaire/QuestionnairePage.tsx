@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { ApiError, apiRequest, jsonRequest } from '../../shared/api/gateway';
 
 const questions = [
   { key: 'goal', title: 'O que gostarias de melhorar?', options: ['Ter mais energia ao longo do dia', 'Organizar melhor as refeições', 'Sentir-me mais à vontade com as minhas escolhas', 'Criar hábitos mais consistentes'] },
@@ -11,17 +12,41 @@ const questions = [
 export function QuestionnairePage() {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [finished, setFinished] = useState(false);
+  const [stage, setStage] = useState<'questions' | 'contact' | 'sent'>('questions');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const question = questions[step];
 
   function select(value: string) {
     setAnswers((current) => ({ ...current, [question.key]: value }));
   }
 
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      await apiRequest('leads', jsonRequest('POST', {
+        name: form.get('name'),
+        email: form.get('email'),
+        marketingConsent: form.has('marketingConsent'),
+        answers,
+      }));
+      setAnswers({});
+      setStage('sent');
+    } catch (error) {
+      setError(error instanceof ApiError ? error.message : 'Não foi possível enviar. Tenta novamente.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="questionnaire content-width">
       <Link className="questionnaire-back" to="/">← Voltar ao início</Link>
-      {!finished ? (
+      {stage === 'questions' ? (
         <section className="question-card" aria-labelledby="question-title">
           <p className="eyebrow">Questionário de hábitos</p>
           <div className="question-progress" aria-label={`Pergunta ${step + 1} de ${questions.length}`}>
@@ -40,20 +65,40 @@ export function QuestionnairePage() {
           <div className="question-actions">
             <button type="button" className="dash-button" disabled={step === 0} onClick={() => setStep((n) => n - 1)}>Anterior</button>
             <button type="button" className="action" disabled={!answers[question.key]}
-              onClick={() => step === questions.length - 1 ? setFinished(true) : setStep((n) => n + 1)}>
-              {step === questions.length - 1 ? 'Ver resumo' : 'Continuar'}
+              onClick={() => step === questions.length - 1 ? setStage('contact') : setStep((n) => n + 1)}>
+              {step === questions.length - 1 ? 'Continuar para o contacto' : 'Continuar'}
             </button>
           </div>
-          <p className="question-privacy">As respostas ficam apenas nesta página e não são enviadas nem guardadas.</p>
+          <p className="question-privacy">As respostas só são enviadas quando confirmares no passo seguinte.</p>
+        </section>
+      ) : stage === 'contact' ? (
+        <section className="question-card">
+          <h1>Os teus dados de contacto</h1>
+          <p>Vamos guardar o teu nome, email e respostas para o nutricionista poder consultar o questionário.</p>
+          <form className="dash-editor" onSubmit={submit} aria-busy={busy}>
+            <fieldset disabled={busy}>
+              <label>Nome<input name="name" autoComplete="name" maxLength={150} required /></label>
+              <label>Email<input name="email" type="email" autoComplete="email" maxLength={255} required /></label>
+              <label className="dash-check">
+                <input name="marketingConsent" type="checkbox" />
+                Quero receber novidades da Nutribetter por email (opcional).
+              </label>
+            </fieldset>
+            {error && <p role="alert">{error}</p>}
+            <div className="dash-actions">
+              <button className="dash-primary" disabled={busy}>{busy ? 'A enviar…' : 'Enviar questionário'}</button>
+              <button className="dash-button" type="button" disabled={busy} onClick={() => {
+                setError('');
+                setStage('questions');
+              }}>Rever respostas</button>
+            </div>
+          </form>
         </section>
       ) : (
         <section className="question-card question-summary">
           <p className="eyebrow">Questionário concluído</p>
-          <h1>Um bom começo é perceber o que já fazes.</h1>
-          <p>Respondeste a {Object.keys(answers).length} perguntas sobre os teus hábitos e objetivos. Estas respostas ainda não foram enviadas nem guardadas.</p>
-          <p>Uma consulta com um nutricionista pode ajudar-te a explorar os próximos passos de forma adequada à tua situação.</p>
-          <Link className="action" to="/autenticacao">Explorar acompanhamento nutricional</Link>
-          <button className="text-action" type="button" onClick={() => { setFinished(false); setStep(0); }}>Rever respostas</button>
+          <h1>Recebemos as tuas respostas.</h1>
+          <Link className="action" to="/">Voltar ao início</Link>
         </section>
       )}
     </main>
