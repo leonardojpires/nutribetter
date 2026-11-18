@@ -1,14 +1,24 @@
-import { useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
 import { useSession } from '../../features/auth/feature-SessionContext';
 
 export function SiteLayout() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  const navigationType = useNavigationType();
+  const previousPathname = useRef(pathname);
   const { user, loading, submitSession } = useSession();
   const menu = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
+
+  useLayoutEffect(() => {
+    const changedPage = previousPathname.current !== pathname;
+    previousPathname.current = pathname;
+    if (changedPage && navigationType !== 'POP' && !hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, hash, navigationType]);
 
   async function logout() {
     setSigningOut(true);

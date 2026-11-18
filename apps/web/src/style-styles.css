@@ -23,6 +23,7 @@
 }
 
 :root {
+  overflow-y: scroll;
   --font-heading: Lora, Georgia, serif;
   font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   color: #26352f;
@@ -34,7 +35,6 @@
 }
 
 body {
-  min-width: 320px;
   min-height: 100vh;
   margin: 0;
 }
@@ -176,7 +176,7 @@ button:disabled { opacity: 0.6; }
   display: flex;
   align-items: center;
   gap: 1rem;
-  width: min(26rem, calc(100vw - 2rem));
+  width: min(26rem, calc(100% - max(1rem, env(safe-area-inset-right)) - 1rem));
   padding: 0.85rem 1rem;
   border: 1px solid #9ba697;
   border-radius: 0.55rem;
@@ -187,7 +187,7 @@ button:disabled { opacity: 0.6; }
 .dash-toast.error { border-left: 4px solid #95382d; color: #812e24; }
 .toast-close { width: 44px; min-height: 44px; margin: -0.5rem -0.6rem -0.5rem auto; font-size: 1.4rem; }
 .delete-dialog {
-  width: min(28rem, calc(100vw - 2rem));
+  width: min(28rem, calc(100% - 2rem));
   margin: auto;
   padding: 1.25rem;
   border: 1px solid #d4ded2;
@@ -313,7 +313,6 @@ button:disabled { opacity: 0.6; }
   transform: translateY(calc(-100% - 1rem));
 }
 .skip-link:focus { transform: none; }
-body:has(.home) { min-width: 0; }
 .home-hero {
   background: rgb(32 62 51 / 10%);
   padding-block: clamp(0.75rem, 3.5vw, 2.5rem);
