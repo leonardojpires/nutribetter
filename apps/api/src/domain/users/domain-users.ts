@@ -1,4 +1,4 @@
-type UserRole = 'CLIENT' | 'NUTRITIONIST';
+type UserRole = 'CLIENT' | 'NUTRITIONIST' | 'ADMIN';
 
 export interface UserData {
   readonly id: number;
@@ -24,7 +24,7 @@ export class User {
   constructor(data: UserData) {
     // A persisted user must have an identity and a supported role.
     if (!Number.isSafeInteger(data.id) || data.id < 1) throw new Error('Invalid user ID');
-    if (data.role !== 'CLIENT' && data.role !== 'NUTRITIONIST') throw new Error('Invalid user role');
+    if (data.role !== 'CLIENT' && data.role !== 'NUTRITIONIST' && data.role !== 'ADMIN') throw new Error('Invalid user role');
 
     this.id = data.id;
     this.name = data.name.trim();

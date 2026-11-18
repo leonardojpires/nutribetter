@@ -48,6 +48,7 @@ export function SiteLayout() {
               <div className="account-menu-panel">
                 <NavLink to={user.role === 'CLIENT' ? '/area-do-cliente' : '/autenticacao'} onClick={closeMenu}>A minha conta</NavLink>
                 {user.role === 'NUTRITIONIST' && <NavLink to="/area-do-nutricionista" onClick={closeMenu}>Área do nutricionista</NavLink>}
+                {user.role === 'ADMIN' && <NavLink to="/administracao" onClick={closeMenu}>Administração</NavLink>}
                 <button type="button" disabled={signingOut} onClick={() => void logout()}>
                   {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
                 </button>

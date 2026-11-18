@@ -10,6 +10,7 @@ export function createAdminRouter(repository: AdminService, authorize: RequestHa
     const handlers = new AdminController(repository, resource);
     router.get(`/${resource}`, handlers.list);
     router.get(`/${resource}/:id`, handlers.find);
+    if (resource === 'clients') continue;
     if (resource !== 'lead-assessments') router.post(`/${resource}`, handlers.create);
     router.put(`/${resource}/:id`, handlers.update);
     router.delete(`/${resource}/:id`, handlers.remove);

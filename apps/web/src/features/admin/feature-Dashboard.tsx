@@ -341,7 +341,7 @@ function ResourceView({ resource }: { resource: Resource }) {
     <section className="dash-resource" aria-labelledby="resource-title">
       <div className="dash-heading">
         <div><h2 id="resource-title">{section.label}</h2><p>{section.description}</p></div>
-        {resource !== 'lead-assessments' &&
+        {resource !== 'lead-assessments' && resource !== 'clients' &&
           <button className="dash-primary" disabled={busy} onClick={() => open(null)}>Criar registo</button>}
       </div>
       {toast && <div className={`dash-toast ${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>
@@ -353,7 +353,7 @@ function ResourceView({ resource }: { resource: Resource }) {
       {selected !== null && (
         <section className="dash-record-view" aria-label="Detalhes do registo">
           <header><h3>{resource === 'appointments' && detail ? String(detail.clientName ?? 'Consulta') : 'Detalhes do registo'}</h3><div className="dash-actions">
-            {detail && <IconButton icon="edit" label="Editar registo" onClick={() => { setEditor(detail); setSelected(null); }} />}
+            {detail && resource !== 'clients' && <IconButton icon="edit" label="Editar registo" onClick={() => { setEditor(detail); setSelected(null); }} />}
             <IconButton icon="close" label="Fechar registo" onClick={() => setSelected(null)} />
           </div></header>
           {detail ? (
@@ -395,11 +395,11 @@ function ResourceView({ resource }: { resource: Resource }) {
                     setSelected(null);
                   }} />
                 </> : <IconButton icon="view" label="Abrir registo" disabled={busy || statusSaving} onClick={() => open(item)} />}
-                <IconButton icon="delete" label="Eliminar registo" danger disabled={busy || statusSaving} onClick={() => {
+                {resource !== 'clients' && <IconButton icon="delete" label="Eliminar registo" danger disabled={busy || statusSaving} onClick={() => {
                   open(item);
                   setSelected(null);
                   setDeleting(item);
-                }} />
+                }} />}
               </div>
             </li>
           ))}

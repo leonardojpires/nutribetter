@@ -41,7 +41,9 @@ function mapAdminWriteError(error: unknown): unknown {
 // Require a valid client and check both schedules for conflicts.
 async function checkAppointmentRelations(connection: PoolConnection, nutritionistId: number, id: number | null, fields: Fields): Promise<void> {
   const [clients] = await connection.execute<RowDataPacket[]>(
-    "SELECT id FROM users WHERE id = ? AND role = 'CLIENT' FOR UPDATE", [fields.clientId],
+    `SELECT users.id FROM users WHERE users.id = ? AND users.role = 'CLIENT'
+       AND EXISTS (SELECT 1 FROM appointments WHERE client_id = users.id AND nutritionist_id = ?)
+     FOR UPDATE`, [fields.clientId, nutritionistId],
   );
   if (!clients.length) throw new AdminConflict('Cliente inválido.');
   if (fields.status !== 'CANCELLED') {
@@ -80,7 +82,10 @@ async function checkAvailabilityConflicts(connection: PoolConnection, nutritioni
 export class MysqlAdminRepository extends MysqlRepository implements AdminRepository {
   // Keep SQL table names, writable columns, and access scopes on a fixed list.
   private static readonly tables = {
-    clients: { name: 'users', fields: { name: 'name', email: 'email' }, scope: "role = 'CLIENT'" },
+    clients: {
+      name: 'users', fields: { name: 'name', email: 'email' },
+      scope: "role = 'CLIENT' AND EXISTS (SELECT 1 FROM appointments WHERE client_id = users.id AND nutritionist_id = ?)",
+    },
     appointments: {
       name: 'appointments',
       fields: { clientId: 'client_id', scheduledAt: 'scheduled_at', status: 'status', notes: 'notes' },

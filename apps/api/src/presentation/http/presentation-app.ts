@@ -4,7 +4,7 @@ import helmet from 'helmet';
 export class HttpApplication {
   readonly app = express();
 
-  constructor(auth?: Router, admin?: Router, leads?: Router, booking?: Router, client?: Router) {
+  constructor(auth?: Router, admin?: Router, leads?: Router, booking?: Router, client?: Router, accounts?: Router) {
     // Apply the same HTTP defaults to all routes.
     const app = this.app;
     app.disable('x-powered-by');
@@ -16,6 +16,7 @@ export class HttpApplication {
     if (leads) app.use('/api/leads', leads);
     if (booking) app.use('/api/booking', booking);
     if (client) app.use('/api/client', client);
+    if (accounts) app.use('/api/accounts', accounts);
     app.get('/api/health', (_request, response) => {
       response.status(200).json({ status: 'ok' });
     });

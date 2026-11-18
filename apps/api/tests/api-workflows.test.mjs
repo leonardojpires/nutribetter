@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import jwt from 'jsonwebtoken';
 import { HttpApplication } from '../dist/presentation/http/presentation-app.js';
 import { AuthController } from '../dist/presentation/http/presentation-auth.js';
+import { AccountController } from '../dist/presentation/http/presentation-accounts.js';
+import { createAccountService } from '../dist/application/application-accounts.js';
+import { createAccountRouter } from '../dist/routes/route-accounts.js';
 import { ClientController } from '../dist/presentation/http/presentation-client.js';
 import { createClientRouter } from '../dist/routes/route-client.js';
 import { createBookingService } from '../dist/application/application-booking.js';
@@ -248,7 +251,8 @@ test('admin routes preserve authorization, validation, CRUD responses and confli
   assert.equal((await request('/admin/appointments?after=invalid', 'GET', undefined, cookie)).status, 400);
   assert.deepEqual(await (await request('/admin/appointments', 'GET', undefined, cookie)).json(), { items: [appointment], nextAfter: null });
   assert.deepEqual(await (await request('/admin/appointments/12', 'GET', undefined, cookie)).json(), { item: appointment });
-  assert.equal((await request('/admin/clients', 'POST', { name: 'Ana', email: 'ana@example.com' }, cookie)).status, 201);
+  assert.equal((await request('/admin/clients', 'POST', { name: 'Ana', email: 'ana@example.com' }, cookie)).status, 404);
+  assert.equal((await request('/admin/clients/1', 'DELETE', undefined, cookie)).status, 404);
   assert.equal((await request('/admin/lead-assessments', 'POST', { leadId: 1, answers: {} }, cookie)).status, 404);
   const update = await request('/admin/appointments/12', 'PUT', { status: 'CONFIRMED' }, cookie);
   assert.equal(update.status, 200);
@@ -293,7 +297,7 @@ test('appointment confirmation sends one email after the database commit', async
     async execute(sql) {
       if (sql.includes(' AS clientName')) return [[{ id: 12, clientId: 1, status, scheduledAt }]];
       if (sql.includes('FROM users client')) return [[{ email: 'ana@example.com', nutritionist: 'Rita' }]];
-      if (sql.startsWith('SELECT id FROM users')) return [[{ id: 1 }]];
+      if (sql.startsWith('SELECT id FROM users') || sql.startsWith('SELECT users.id FROM users')) return [[{ id: 1 }]];
       if (sql.startsWith('SELECT id FROM appointments')) return [[]];
       if (sql.startsWith('UPDATE appointments')) {
         status = 'CONFIRMED';
@@ -386,4 +390,52 @@ test('client dashboard requires a client session and scopes cancellation to its 
   assert.equal((await request('/client/appointments/12/cancel', 'POST', undefined, cookie, 'https://other.example')).status, 403);
   assert.equal((await request('/client/appointments/99/cancel', 'POST', undefined, cookie)).status, 409);
   assert.equal((await request('/client/appointments/12/cancel', 'POST', undefined, cookie)).status, 204);
+});
+
+test('only admins can manage accounts and new nutritionists receive hashed passwords', async (t) => {
+  let created;
+  const summary = { id: 5, name: 'Ana', email: 'ana@example.com', createdAt: '2030-01-01', passwordHash: 'private' };
+  const store = {
+    async list(role) { assert.equal(role, 'CLIENT'); return [summary]; },
+    async find(role, id) { return role === 'CLIENT' && id === 5 ? summary : null; },
+    async remove(role, id) { return role === 'CLIENT' && id === 5; },
+    async createNutritionist(input) { created = input; return true; },
+  };
+  const userStore = { async findById(id) {
+    return new User({ ...summary, id, role: id === 1 ? 'ADMIN' : 'NUTRITIONIST',
+      questionnaireAnswered: false, createdAt: new Date(), updatedAt: new Date() });
+  } };
+  const accounts = createAccountRouter(new AccountController(createAccountService(store, hashPassword), userStore, secret, origin));
+  const clinical = createAdminRouter({}, new NutritionistAuthorization(userStore, secret, origin).require);
+  const request = await serve(t, [undefined, clinical, undefined, undefined, undefined, accounts]);
+  const cookie = (id) => 'nutricao_session=' + jwt.sign({}, secret, { subject: String(id) });
+  const password = 'strong-password';
+  const form = { name: ' Rita ', email: ' RITA@example.com ', password, role: 'ADMIN' };
+
+  assert.equal((await request('/accounts/clients')).status, 401);
+  assert.equal((await request('/accounts/clients', 'GET', undefined, cookie(2))).status, 403);
+  assert.equal((await request('/admin/appointments', 'GET', undefined, cookie(1))).status, 403);
+  const list = await request('/accounts/clients', 'GET', undefined, cookie(1));
+  assert.deepEqual((await list.json()).items, [{ id: 5, name: 'Ana', email: 'ana@example.com', createdAt: '2030-01-01' }]);
+  assert.equal((await request('/accounts/clients', 'POST', form, cookie(1))).status, 404);
+  assert.equal((await request('/accounts/nutritionists', 'POST', form, cookie(1), 'https://other.example')).status, 403);
+  assert.equal((await request('/accounts/nutritionists', 'POST', form, cookie(1))).status, 201);
+  assert.equal(created.email, 'rita@example.com');
+  assert.equal(created.role, undefined);
+  assert.notEqual(created.passwordHash, password);
+  assert.equal(await verifyPassword(password, created.passwordHash), true);
+  assert.equal((await request('/accounts/nutritionists/5', 'DELETE', undefined, cookie(1))).status, 404);
+  assert.equal((await request('/accounts/clients/5', 'DELETE', undefined, cookie(1))).status, 204);
+});
+
+test('clinical client list and details use the nutritionist appointment scope', async () => {
+  const calls = [];
+  const repository = new MysqlAdminRepository({
+    async execute(sql, params) { calls.push({ sql, params }); return [[]]; },
+  });
+
+  await repository.list('clients', 3, 0);
+  await repository.find('clients', 3, 5);
+  assert.deepEqual(calls.map(({ params }) => params), [[3, 0], [3, 5]]);
+  for (const { sql } of calls) assert.match(sql, /EXISTS \(SELECT 1 FROM appointments WHERE client_id = users\.id AND nutritionist_id = \?\)/);
 });

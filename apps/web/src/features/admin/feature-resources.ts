@@ -34,7 +34,7 @@ export const sections: Record<Resource, { label: string; description: string; fi
       { key: 'endsAt', label: 'Fim', type: 'datetime-local' },
     ],
   },
-  clients: { label: 'Clientes', description: 'Mantém os contactos dos teus clientes atualizados.', fields: contact },
+  clients: { label: 'Clientes', description: 'Consulta os contactos dos clientes com consultas contigo.', fields: contact },
   'follow-ups': {
     label: 'Acompanhamentos', description: 'Regista notas associadas a consultas concluídas.',
     fields: [{ key: 'appointmentId', label: 'Consulta', type: 'number' }, notes],

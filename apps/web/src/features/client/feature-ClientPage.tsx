@@ -34,7 +34,7 @@ export function ClientPage() {
   if (loading) return <main className="content-width client-area" role="status">A verificar a sessão…</main>;
   if (error) return <main className="content-width client-area" role="alert">{error}</main>;
   if (!user) return <Navigate to="/autenticacao" replace />;
-  if (!client) return <Navigate to="/area-do-nutricionista" replace />;
+  if (!client) return <Navigate to={user.role === 'ADMIN' ? '/administracao' : '/area-do-nutricionista'} replace />;
 
   return <ClientOverview key={client.id} name={client.name} email={client.email}
     questionnaireAnswered={client.questionnaireAnswered} />;
