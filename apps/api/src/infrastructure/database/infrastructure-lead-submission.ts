@@ -7,6 +7,8 @@ export function createLeadSubmissionRepository(pool: Pool): SaveLeadSubmission {
     try {
       await connection.query("SET SESSION time_zone = '+00:00'");
       await connection.beginTransaction();
+
+      // Claim the submission for this account before creating the lead.
       if (userId !== null) {
         const [result] = await connection.execute<ResultSetHeader>(
           'UPDATE users SET questionnaire_answered = TRUE WHERE id = ? AND questionnaire_answered = FALSE',
@@ -17,7 +19,9 @@ export function createLeadSubmissionRepository(pool: Pool): SaveLeadSubmission {
           return false;
         }
       }
-      const [lead] = await connection.execute <ResultSetHeader>(
+
+      // Store the contact and assessment together in one transaction.
+      const [lead] = await connection.execute<ResultSetHeader>(
         "INSERT INTO leads (name, email, status, marketing_consent) VALUES (?, ?, 'NEW', ?)",
         [name, email, marketingConsent],
       );

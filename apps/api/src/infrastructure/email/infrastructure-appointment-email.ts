@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import type { SendAppointmentConfirmation } from '../../application/application-admin.js';
 
+// Display the appointment in Lisbon time regardless of the server timezone.
 const appointmentDate = new Intl.DateTimeFormat('pt-PT', {
   dateStyle: 'full',
   timeStyle: 'short',
@@ -18,6 +19,7 @@ export function createAppointmentEmail(source: NodeJS.ProcessEnv = process.env):
       return;
     }
 
+    // Prepare plain text and HTML content from the same appointment details.
     const date = appointmentDate.format(scheduledAt);
     const safeName = nutritionist.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const { data, error } = await client.emails.send({

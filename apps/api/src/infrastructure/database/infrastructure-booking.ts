@@ -3,11 +3,13 @@ import type { BookingRepository, BookingSlot } from '../../application/applicati
 import { isAvailabilityWindowAllowed } from '../../domain/availability/domain-business-hours.js';
 
 const slotMinutes = 60;
+const slotMs = slotMinutes * 60_000;
 
 export function createBookingRepository(pool: Pool): BookingRepository {
   return {
     async listAvailable(from, to) {
-      const [rows] = await pool.execute<(RowDataPacket & {
+      // Load windows that intersect the requested date range.
+      const [availabilityWindows] = await pool.execute<(RowDataPacket & {
         nutritionistId: number; nutritionistName: string; startsAt: Date; endsAt: Date;
       })[]>(
         `SELECT w.nutritionist_id AS nutritionistId, u.name AS nutritionistName,
@@ -17,90 +19,104 @@ export function createBookingRepository(pool: Pool): BookingRepository {
          ORDER BY w.starts_at, u.name LIMIT 100`, [from, to],
       );
       const slots: BookingSlot[] = [];
-      for (const row of rows) {
-        const windowStart = new Date(row.startsAt).getTime();
-        const windowEnd = new Date(row.endsAt).getTime();
+      for (const availabilityWindow of availabilityWindows) {
+        const windowStart = new Date(availabilityWindow.startsAt).getTime();
+        const windowEnd = new Date(availabilityWindow.endsAt).getTime();
         const rangeStart = Math.max(windowStart, from.getTime(), Date.now());
         const rangeEnd = Math.min(windowEnd, to.getTime());
-        const first = windowStart + Math.ceil((rangeStart - windowStart) / (slotMinutes * 60_000)) * slotMinutes * 60_000;
-        for (let start = first; start + slotMinutes * 60_000 <= rangeEnd; start += slotMinutes * 60_000) {
-          const end = start + slotMinutes * 60_000;
-          const [taken] = await pool.execute<RowDataPacket[]>(
+        // Keep the slot grid aligned with the start of the original window.
+        const firstSlotStart = windowStart + Math.ceil((rangeStart - windowStart) / slotMs) * slotMs;
+
+        for (let start = firstSlotStart; start + slotMs <= rangeEnd; start += slotMs) {
+          const startsAt = new Date(start);
+          const endsAt = new Date(start + slotMs);
+
+          // Reject a slot when it overlaps an existing appointment.
+          const [overlappingAppointments] = await pool.execute<RowDataPacket[]>(
             `SELECT id FROM appointments
              WHERE nutritionist_id = ? AND status IN ('PENDING', 'CONFIRMED', 'COMPLETED')
                AND scheduled_at < ? AND DATE_ADD(scheduled_at, INTERVAL ? MINUTE) > ? LIMIT 1`,
-            [row.nutritionistId, new Date(end), slotMinutes, new Date(start)],
+            [availabilityWindow.nutritionistId, endsAt, slotMinutes, startsAt],
           );
-          if (!taken.length && isAvailabilityWindowAllowed(new Date(start), new Date(end))) {
-            slots.push({ nutritionistId: row.nutritionistId, nutritionistName: row.nutritionistName,
-              startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() });
-          }
+
+          if (overlappingAppointments.length || !isAvailabilityWindowAllowed(startsAt, endsAt)) continue;
+
+          slots.push({
+            nutritionistId: availabilityWindow.nutritionistId,
+            nutritionistName: availabilityWindow.nutritionistName,
+            startsAt: startsAt.toISOString(),
+            endsAt: endsAt.toISOString(),
+          });
         }
       }
       return slots;
     },
 
     async reserve({ nutritionistId, name, email, scheduledAt }) {
-      const db = await pool.getConnection();
+      const connection = await pool.getConnection();
       try {
-        await db.query("SET SESSION time_zone = '+00:00'");
-        await db.beginTransaction();
-        const [nutritionists] = await db.execute<RowDataPacket[]>(
+        await connection.query("SET SESSION time_zone = '+00:00'");
+        await connection.beginTransaction();
+        // Lock the nutritionist row to serialize changes to their schedule.
+        const [nutritionists] = await connection.execute<RowDataPacket[]>(
           "SELECT id FROM users WHERE id = ? AND role = 'NUTRITIONIST' FOR UPDATE", [nutritionistId],
         );
         if (!nutritionists.length) {
-          await db.rollback();
+          await connection.rollback();
           return null;
         }
-        const [windows] = await db.execute<RowDataPacket[]>(
+        // Confirm the requested time still fits inside a valid availability window.
+        const [matchingWindows] = await connection.execute<RowDataPacket[]>(
           `SELECT id FROM availability_windows
            WHERE nutritionist_id = ? AND starts_at <= ? AND ends_at >= DATE_ADD(?, INTERVAL ? MINUTE) LIMIT 1 FOR UPDATE`,
           [nutritionistId, scheduledAt, scheduledAt, slotMinutes],
         );
-        const endsAt = new Date(scheduledAt.getTime() + slotMinutes * 60_000);
-        if (!windows.length || scheduledAt.getTime() <= Date.now() ||
-            !isAvailabilityWindowAllowed(scheduledAt, endsAt)) {
-          await db.rollback();
+        const endsAt = new Date(scheduledAt.getTime() + slotMs);
+        if (!matchingWindows.length || !isAvailabilityWindowAllowed(scheduledAt, endsAt)) {
+          await connection.rollback();
           return null;
         }
-        const [overlaps] = await db.execute<RowDataPacket[]>(
+        // Check for conflicts again while the schedule is locked.
+        const [overlappingAppointments] = await connection.execute<RowDataPacket[]>(
           `SELECT id FROM appointments WHERE nutritionist_id = ?
            AND status IN ('PENDING', 'CONFIRMED', 'COMPLETED')
            AND scheduled_at < DATE_ADD(?, INTERVAL ? MINUTE)
            AND DATE_ADD(scheduled_at, INTERVAL ? MINUTE) > ? LIMIT 1 FOR UPDATE`,
           [nutritionistId, scheduledAt, slotMinutes, slotMinutes, scheduledAt],
         );
-        if (overlaps.length) {
-          await db.rollback();
+        if (overlappingAppointments.length) {
+          await connection.rollback();
           return null;
         }
-        const [users] = await db.execute<(RowDataPacket & { id: number; role: string })[]>(
+        // Reuse an existing client account or create a contact for the guest.
+        const [matchingUsers] = await connection.execute<(RowDataPacket & { id: number; role: string })[]>(
           'SELECT id, role FROM users WHERE email = ? FOR UPDATE', [email],
         );
-        if (users[0] && users[0].role !== 'CLIENT') {
-          await db.rollback();
+        if (matchingUsers[0] && matchingUsers[0].role !== 'CLIENT') {
+          await connection.rollback();
           return null;
         }
-        let clientId = users[0]?.id;
+        let clientId = matchingUsers[0]?.id;
         if (!clientId) {
-          const [created] = await db.execute<ResultSetHeader>(
+          const [created] = await connection.execute<ResultSetHeader>(
             "INSERT INTO users (name, email, role) VALUES (?, ?, 'CLIENT')", [name, email],
           );
           clientId = created.insertId;
         }
-        const [result] = await db.execute<ResultSetHeader>(
+        // Store the booking name and leave confirmation to the nutritionist.
+        const [result] = await connection.execute<ResultSetHeader>(
           "INSERT INTO appointments (client_id, nutritionist_id, scheduled_at, booking_name, status) VALUES (?, ?, ?, ?, 'PENDING')",
           [clientId, nutritionistId, scheduledAt, name],
         );
-        await db.commit();
+        await connection.commit();
         return result.insertId;
       } catch (error) {
-        await db.rollback();
-        const code = error instanceof Error && 'code' in error ? error.code : undefined;
-        if (code === 'ER_DUP_ENTRY' || code === 'ER_LOCK_DEADLOCK' || code === 'ER_LOCK_WAIT_TIMEOUT') return null;
+        await connection.rollback();
+        const errorCode = error instanceof Error && 'code' in error ? error.code : undefined;
+        if (errorCode === 'ER_DUP_ENTRY' || errorCode === 'ER_LOCK_DEADLOCK' || errorCode === 'ER_LOCK_WAIT_TIMEOUT') return null;
         throw error;
       } finally {
-        db.release();
+        connection.release();
       }
     },
   };

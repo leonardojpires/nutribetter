@@ -1,10 +1,13 @@
-import type { LeadSubmission } from '../../application/application-lead-submission.js';
+import Groq from 'groq-sdk';
+import type { GenerateReport } from '../../application/application-lead-submission.js';
 import type { Environment } from '../config/infrastructure-env.js';
-import { createGroqClient } from './infrastructure-client.js';
 
-export function createQuestionnaireReport(settings: Environment['groq']) {
-  return async (answers: LeadSubmission['answers']) => {
-    const { client, model } = createGroqClient(settings);
+export function createQuestionnaireReport({ apiKey, model }: Environment['groq']): GenerateReport {
+  return async (answers) => {
+    if (!apiKey) throw new Error('Missing required environment variable: GROQ_API_KEY');
+
+    // Request an educational report using only the questionnaire answers.
+    const client = new Groq({ apiKey, timeout: 15_000, maxRetries: 1 });
     const response = await client.chat.completions.create({
       model,
       max_completion_tokens: 1300,
@@ -14,11 +17,14 @@ export function createQuestionnaireReport(settings: Environment['groq']) {
         { role: 'user', content: JSON.stringify(answers) },
       ],
     });
-    const result = JSON.parse(response.choices[0]?.message.content ?? '{}') as Record<string, unknown> | null;
-    if (!result || typeof result.preview !== 'string' || typeof result.details !== 'string' ||
-        !result.preview.trim() || !result.details.trim() || result.preview.length > 600 || result.details.length > 5000) {
+
+    // Validate the provider response before it reaches the HTTP layer.
+    const report = JSON.parse(response.choices[0]?.message.content ?? '{}') as Record<string, unknown> | null;
+    if (!report || typeof report.preview !== 'string' || typeof report.details !== 'string' ||
+        !report.preview.trim() || !report.details.trim() || report.preview.length > 600 || report.details.length > 5000) {
       throw new Error('Invalid questionnaire report');
     }
-    return { preview: result.preview.trim(), details: result.details.trim() };
+
+    return { preview: report.preview.trim(), details: report.details.trim() };
   };
 }

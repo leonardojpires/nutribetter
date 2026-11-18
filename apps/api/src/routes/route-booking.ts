@@ -5,6 +5,7 @@ import type { UserRepository } from '../domain/users/domain-users.js';
 
 export function createBookingRouter(repository: BookingRepository, origin: string, users: UserRepository, secret: string) {
   const router = Router();
+  // Keep the URL mapping separate from the booking handlers.
   const handlers = bookingHandlers(repository, origin, users, secret);
   router.use(handlers.protect);
   router.get('/availability', handlers.availability);

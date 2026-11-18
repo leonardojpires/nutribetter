@@ -1,9 +1,10 @@
-import type { RequestHandler } from 'express';
+import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { AdminConflict, type AdminRepository, type Fields, type Resource } from '../../application/application-admin.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
 import { sessionUserId } from './presentation-session.js';
 import { isAppointmentStartAllowed, isAvailabilityWindowAllowed } from '../../domain/availability/domain-business-hours.js';
 
+// Validate identifiers against the unsigned integer columns in MySQL.
 function identifier(value: unknown): number | null {
   if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) return null;
   const id = Number(value);
@@ -16,11 +17,16 @@ function text(value: unknown, limit: number): string | null {
 
 function date(value: unknown): Date | null {
   if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.000)?Z$/.test(value)) return null;
-  const result = new Date(value);
-  return Number.isFinite(result.getTime()) && result.toISOString().replace('.000Z', 'Z') === value.replace('.000Z', 'Z')
-    ? result : null;
+  const parsedDate = new Date(value);
+  return Number.isFinite(parsedDate.getTime()) && parsedDate.toISOString().replace('.000Z', 'Z') === value.replace('.000Z', 'Z')
+    ? parsedDate : null;
 }
 
+function isAppointmentStatus(status: unknown): status is 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' {
+  return status === 'PENDING' || status === 'CONFIRMED' || status === 'CANCELLED' || status === 'COMPLETED';
+}
+
+// Convert each resource body into the fields accepted by the repository.
 function parseFields(resource: Resource, input: unknown): Fields | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const body = input as Record<string, unknown>;
@@ -44,7 +50,7 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
       const notes = text(body.notes, 10000);
       if (!clientId || !scheduledAt || (body.notes != null && notes === null) ||
           !isAppointmentStartAllowed(scheduledAt) ||
-          (status !== 'PENDING' && status !== 'CONFIRMED' && status !== 'CANCELLED' && status !== 'COMPLETED')) return null;
+          !isAppointmentStatus(status)) return null;
       return { clientId, scheduledAt, status, notes };
     }
     case 'follow-ups': {
@@ -75,6 +81,7 @@ export function requireNutritionist(users: UserRepository, secret: string, origi
       res.status(403).json({ message: 'Origem inválida.' });
       return;
     }
+    // Resolve the session and enforce the nutritionist role.
     const id = sessionUserId(req.get('cookie'), secret);
     const user = id === null ? null : await users.findById(id);
     if (!user || user.role !== 'NUTRITIONIST') {
@@ -86,50 +93,90 @@ export function requireNutritionist(users: UserRepository, secret: string, origi
   };
 }
 
+export const handleAdminConflict: ErrorRequestHandler = (error, _req, res, next) => {
+  if (!(error instanceof AdminConflict)) {
+    next(error);
+    return;
+  }
+
+  res.status(409).json({ message: error.message });
+};
+
 export function adminHandlers(repository: AdminRepository, resource: Resource) {
-  function handle(action: 'list' | 'find' | 'create' | 'update' | 'delete'): RequestHandler {
+  // Return one page and the cursor for the next request.
+  const list: RequestHandler = async (req, res) => {
+    const after = req.query.after;
+    const afterId = after === undefined || after === '0' ? 0 : identifier(after);
+    if (afterId === null) {
+      res.status(400).json({ message: 'Identificador inválido.' });
+      return;
+    }
+
+    const items = await repository.list(resource, res.locals.nutritionistId, afterId);
+    res.json({ items, nextAfter: items.length === 100 ? items[99].id : null });
+  };
+
+  // Read a single record within the current nutritionist scope.
+  const find: RequestHandler = async (req, res) => {
+    const id = identifier(req.params.id);
+    if (id === null) {
+      res.status(400).json({ message: 'Identificador inválido.' });
+      return;
+    }
+
+    const record = await repository.find(resource, res.locals.nutritionistId, id);
+    if (!record) {
+      res.status(404).json({ message: 'Registo não encontrado.' });
+      return;
+    }
+
+    res.json({ item: record });
+  };
+
+  // Delete a scoped record and let MySQL cascade to its dependents.
+  const remove: RequestHandler = async (req, res) => {
+    const id = identifier(req.params.id);
+    if (id === null) {
+      res.status(400).json({ message: 'Identificador inválido.' });
+      return;
+    }
+
+    const removed = await repository.remove(resource, res.locals.nutritionistId, id);
+    if (!removed) {
+      res.status(404).json({ message: 'Registo não encontrado.' });
+      return;
+    }
+
+    res.status(204).end();
+  };
+
+  function save(action: 'create' | 'update'): RequestHandler {
     return async (req, res) => {
-      const actor: number = res.locals.nutritionistId;
-      const cursor = req.query.after === undefined || req.query.after === '0' ? 0 : identifier(req.query.after);
-      const id = identifier(req.params.id);
-      if ((action === 'list' && cursor === null) || (action !== 'list' && action !== 'create' && id === null)) {
+      const id = action === 'create' ? null : identifier(req.params.id);
+      if (action === 'update' && id === null) {
         res.status(400).json({ message: 'Identificador inválido.' });
         return;
       }
-      try {
-        if (action === 'list') {
-          const items = await repository.list(resource, actor, cursor ?? 0);
-          res.json({ items, nextAfter: items.length === 100 ? items[99].id : null });
-          return;
-        }
-        if (action === 'delete' && id !== null) {
-          if (await repository.remove(resource, actor, id)) res.status(204).end();
-          else res.status(404).json({ message: 'Registo não encontrado.' });
-          return;
-        }
-        if (action === 'find' && id !== null) {
-          const item = await repository.find(resource, actor, id);
-          if (item) res.json({ item });
-          else res.status(404).json({ message: 'Registo não encontrado.' });
-          return;
-        }
-        const status = req.body?.status;
-        const statusOnly = resource === 'appointments' && action === 'update' &&
-          req.body && Object.keys(req.body).length === 1 &&
-          (status === 'PENDING' || status === 'CONFIRMED' || status === 'CANCELLED' || status === 'COMPLETED');
-        const fields = statusOnly ? { status } : parseFields(resource, req.body);
-        if (!fields) {
-          res.status(400).json({ message: 'Revê os campos do registo.' });
-          return;
-        }
-        const item = await repository.save(resource, actor, action === 'create' ? null : id, fields);
-        if (item) res.status(action === 'create' ? 201 : 200).json({ item });
-        else res.status(404).json({ message: 'Registo não encontrado.' });
-      } catch (error) {
-        if (!(error instanceof AdminConflict)) throw error;
-        res.status(409).json({ message: error.message });
+
+      // Allow appointment status changes without requiring the full edit form.
+      const status = req.body?.status;
+      const statusOnly = resource === 'appointments' && action === 'update' &&
+        req.body && Object.keys(req.body).length === 1 && isAppointmentStatus(status);
+      const fields = statusOnly ? { status } : parseFields(resource, req.body);
+      if (!fields) {
+        res.status(400).json({ message: 'Revê os campos do registo.' });
+        return;
       }
+
+      const record = await repository.save(resource, res.locals.nutritionistId, id, fields);
+      if (!record) {
+        res.status(404).json({ message: 'Registo não encontrado.' });
+        return;
+      }
+
+      res.status(action === 'create' ? 201 : 200).json({ item: record });
     };
   }
-  return { list: handle('list'), find: handle('find'), create: handle('create'), update: handle('update'), remove: handle('delete') };
+
+  return { list, find, remove, create: save('create'), update: save('update') };
 }
