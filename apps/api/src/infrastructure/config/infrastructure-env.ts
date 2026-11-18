@@ -51,8 +51,8 @@ export function readEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
 
   return {
     nodeEnv,
-    host: source.API_HOST?.trim() || '127.0.0.1',
-    port: readPort(source.API_PORT),
+    host: source.API_HOST?.trim() || '0.0.0.0',
+    port: readPort(source.API_PORT?.trim() || source.PORT),
     webOrigin,
     allowedWebOrigins: [...new Set([...configuredOrigins, ...localOrigins, ...extraOrigins.map(readWebOrigin)])],
     crossSiteCookies: source.CROSS_SITE_COOKIES === 'true',
