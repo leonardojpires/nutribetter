@@ -24,8 +24,8 @@ CREATE TABLE IF NOT EXISTS appointments (
   PRIMARY KEY (id),
   KEY ix_appointments_client_scheduled (client_id, scheduled_at),
   KEY ix_appointments_nutritionist_scheduled (nutritionist_id, scheduled_at),
-  CONSTRAINT fk_appointments_client FOREIGN KEY (client_id) REFERENCES users (id),
-  CONSTRAINT fk_appointments_nutritionist FOREIGN KEY (nutritionist_id) REFERENCES users (id),
+  CONSTRAINT fk_appointments_client_cascade FOREIGN KEY (client_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_appointments_nutritionist_cascade FOREIGN KEY (nutritionist_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT chk_appointments_utc_business_bounds CHECK (
     TIME(scheduled_at) >= '08:00:00' AND TIME(scheduled_at) <= '17:00:00'
   ),
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS follow_ups (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY ix_follow_ups_appointment (appointment_id),
-  CONSTRAINT fk_follow_ups_appointment FOREIGN KEY (appointment_id) REFERENCES appointments (id)
+  CONSTRAINT fk_follow_ups_appointment_cascade FOREIGN KEY (appointment_id) REFERENCES appointments (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS leads (
@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS availability_windows (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY ix_availability_nutritionist_start (nutritionist_id, starts_at),
-  CONSTRAINT fk_availability_nutritionist FOREIGN KEY (nutritionist_id) REFERENCES users (id),
+  CONSTRAINT fk_availability_nutritionist_cascade FOREIGN KEY (nutritionist_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT chk_availability_order CHECK (starts_at < ends_at),
   CONSTRAINT chk_availability_utc_business_bounds CHECK (
     TIME(starts_at) >= '08:00:00' AND TIME(ends_at) <= '18:00:00'

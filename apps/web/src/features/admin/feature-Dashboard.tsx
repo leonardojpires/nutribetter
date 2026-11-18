@@ -195,7 +195,11 @@ function DeleteDialog({ resource, busy, onConfirm, onCancel }: {
       <h3 id="delete-title">Eliminar este registo?</h3>
       <p>{resource === 'leads'
         ? 'As avaliações associadas também serão eliminadas. Esta ação não pode ser anulada.'
-        : 'Esta ação não pode ser anulada.'}</p>
+        : resource === 'clients'
+          ? 'As consultas e os acompanhamentos deste cliente também serão eliminados. Esta ação não pode ser anulada.'
+          : resource === 'appointments'
+            ? 'Os acompanhamentos desta consulta também serão eliminados. Esta ação não pode ser anulada.'
+            : 'Esta ação não pode ser anulada.'}</p>
       <div className="dash-actions">
         <button className="dash-danger" disabled={busy} onClick={onConfirm}>{busy ? 'A eliminar…' : 'Eliminar registo'}</button>
         <button className="dash-button" data-cancel disabled={busy} onClick={onCancel}>Cancelar</button>
