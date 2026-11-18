@@ -10,6 +10,8 @@ import { createLeadRouter } from './routes/leads.js';
 import { createLeadSubmissionRepository } from './infrastructure/database/lead-submission.js';
 import { createQuestionnaireReport } from './infrastructure/groq/questionnaire-report.js';
 import { createReportEmail } from './infrastructure/email/report-email.js';
+import { createBookingRepository } from './infrastructure/database/booking.js';
+import { createBookingRouter } from './routes/booking.js';
 
 const environment = readEnvironment();
 const secret = process.env.JWT_SECRET;
@@ -24,7 +26,8 @@ const leads = createLeadRouter(
   createLeadSubmissionRepository(pool), environment.webOrigin, secret,
   createQuestionnaireReport(environment.groq), createReportEmail(),
 );
-const app = createApp(auth, admin, leads);
+const booking = createBookingRouter(createBookingRepository(pool), environment.webOrigin);
+const app = createApp(auth, admin, leads, booking);
 
 app.listen(environment.port, environment.host, () => {
   console.log(`API listening at http://${environment.host}:${environment.port}`);

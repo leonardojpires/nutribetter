@@ -9,6 +9,7 @@ function userMessage(status: number, message: string) {
   if (/email ou palavra-passe inválidos/i.test(message)) return 'O email ou a palavra-passe não estão corretos.';
   if (/já existe uma conta/i.test(message)) return 'Já existe uma conta com este email.';
   if (/acesso reservado/i.test(message)) return 'Esta área está disponível apenas para o nutricionista.';
+  if (/horário já não está disponível/i.test(message)) return 'Este horário já não está disponível. Escolhe outro, por favor.';
   if (status === 400) return 'Verifica os dados introduzidos e tenta novamente.';
   if (status === 401) return 'A tua sessão terminou. Inicia sessão novamente.';
   if (status === 403) return 'Não foi possível concluir esta ação. Atualiza a página e tenta novamente.';

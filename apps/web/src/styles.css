@@ -346,3 +346,28 @@ button:disabled { opacity: 0.6; }
 .booking-subtle-link { display: block; margin: 1rem 0; color: #315c48; font-size: 0.95rem; line-height: 1.5; text-decoration: underline; text-underline-offset: 0.2em; }
 .booking-subtle-link span { padding-left: 0.2rem; }
 @media (min-width: 48rem) { .booking-days { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.booking-form { display: grid; gap: 0.9rem; margin-top: 1.25rem; padding: 1rem; border: 1px solid #d4ded2; border-radius: 0.5rem; background: #f7f5ef; }
+.booking-form label { display: grid; gap: 0.4rem; }
+.booking-form input { min-height: 44px; padding: 0.6rem; border: 1px solid #9ba697; border-radius: 0.35rem; background: white; }
+.booking-form .action { justify-self: start; }
+.booking-empty { padding: 1rem; border-radius: 0.5rem; background: #efeadc; color: #4c5a50; }
+.availability-selected { display: grid; gap: 0.25rem; padding: 0.75rem; border-radius: 0.4rem; background: #e4ebdc; }
+.availability-selected span, .availability-duration { color: #59665b; font-size: 0.85rem; }
+.availability-time { display: grid; gap: 0.4rem; }
+.availability-time input { min-height: 44px; padding: 0.5rem; border: 1px solid #78877b; border-radius: 0.35rem; background: white; }
+.availability-days button:disabled { color: #a1a89e; cursor: not-allowed; }
+.availability-days button[aria-pressed="true"] { background: #315c48; color: white; }
+.dash-record-view { display: grid; gap: 0.65rem; min-width: 0; padding: 0.75rem 1rem; border: 1px solid #d4ded2; border-radius: 0.6rem; background: #fdfcf8; }
+.dash-record-view > header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.dash-record-view h3 { font-size: 1rem; }
+.dash-record-view .dash-actions { gap: 0.35rem; }
+.dash-record-view .dash-details { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.5rem 1rem; }
+.dash-record-view .dash-details > div { min-width: 0; }
+.dash-record-view .dash-details dt { color: #59665b; font-size: 0.8rem; }
+.dash-record-view .dash-details dd { margin: 0.1rem 0 0; font-size: 0.95rem; }
+.dash-icon-button { display: inline-grid; place-items: center; width: 42px; min-width: 42px; height: 42px; padding: 0; border: 1px solid #9ba697; border-radius: 0.4rem; background: #fdfcf8; color: #315c48; }
+.dash-icon-button svg { width: 19px; height: 19px; }
+.dash-icon-button:hover { background: #e4ebdc; }
+.dash-icon-button.danger { color: #95382d; }
+.dash-icon-button.danger:hover { background: #f4e7e2; }
+.availability-time select { min-height: 44px; padding: 0.5rem; border: 1px solid #78877b; border-radius: 0.35rem; background: white; font: inherit; }

@@ -6,6 +6,25 @@ import { useSession } from '../auth/SessionContext';
 import { sections, type Field } from './resources';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 
+function IconButton({ icon, label, danger = false, disabled, onClick }: {
+  icon: 'view' | 'edit' | 'delete' | 'close';
+  label: string;
+  danger?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const paths = {
+    view: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" /><circle cx="12" cy="12" r="2.5" /></>,
+    edit: <><path d="m14 5 5 5" /><path d="M4 20 5.5 15 16 4.5a2.1 2.1 0 0 1 3 3L8.5 18Z" /></>,
+    delete: <><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="m5 7 1 13h12l1-13M9 7V4h6v3" /></>,
+    close: <><path d="m6 6 12 12M18 6 6 18" /></>,
+  };
+  return <button type="button" className={`dash-icon-button${danger ? ' danger' : ''}`} aria-label={label}
+    title={label} disabled={disabled} onClick={onClick}>
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[icon]}</svg>
+  </button>;
+}
+
 function errorMessage(error: unknown) {
   return error instanceof ApiError ? error.message : 'Não foi possível carregar ou guardar a informação. Verifica a ligação e tenta novamente.';
 }
@@ -67,7 +86,7 @@ function Editor({ resource, fields, item, busy, onSubmit, onClose }: {
       <h3>{item ? `Editar registo #${item.id}` : 'Novo registo'}</h3>
       <fieldset disabled={busy}>
         {resource === 'availability' ? (
-          <AvailabilityCalendar start={formValue(fields[0], item?.startsAt)} end={formValue(fields[1], item?.endsAt)} />
+          <AvailabilityCalendar start={formValue(fields[0], item?.startsAt)} />
         ) : fields.map((field) => (
           <label key={field.key} className={field.type === 'checkbox' ? 'dash-check' : undefined}>
             {field.label}
@@ -101,9 +120,9 @@ function Editor({ resource, fields, item, busy, onSubmit, onClose }: {
 
 function displayValue(field: Field, value: unknown) {
   if (value == null || value === '') return '—';
-  if (field.type === 'datetime-local') return new Date(String(value)).toLocaleString('pt-PT', {
-    dateStyle: 'medium', timeStyle: 'short',
-  });
+  if (field.type === 'datetime-local') return new Intl.DateTimeFormat('pt-PT', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Lisbon',
+  }).format(new Date(String(value)));
   if (field.type === 'checkbox') return value ? 'Sim' : 'Não';
   if (field.type === 'json') return JSON.stringify(value, null, 2);
   return field.options?.find(([key]) => key === value)?.[1] ?? String(value);
@@ -248,20 +267,18 @@ function ResourceView({ resource }: { resource: Resource }) {
       {editor !== undefined && <Editor key={editor?.id ?? 'new'} resource={resource} fields={section.fields} item={editor}
         busy={busy} onSubmit={save} onClose={() => { setEditor(undefined); setToast(null); }} />}
       {selected !== null && (
-        <div className="dash-editor">
-          <h3>Registo #{selected}</h3>
+        <section className="dash-record-view" aria-label={`Registo #${selected}`}>
+          <header><h3>Registo #{selected}</h3><div className="dash-actions">
+            {detail && <IconButton icon="edit" label={`Editar registo #${selected}`} onClick={() => { setEditor(detail); setSelected(null); }} />}
+            <IconButton icon="close" label="Fechar registo" onClick={() => setSelected(null)} />
+          </div></header>
           {detail ? (
             <dl className="dash-details">
               {section.fields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{displayValue(field, detail[field.key])}</dd></div>)}
             </dl>
           ) : <p role="status">A carregar o registo…</p>}
-          <div className="dash-actions">
-            {detail && <button className="dash-primary" onClick={() => { setEditor(detail); setSelected(null); }}>Editar</button>}
-            <button className="dash-button" onClick={() => setSelected(null)}>Fechar</button>
-          </div>
-        </div>
-      )}
-      {deleting && <DeleteDialog item={deleting} resource={resource} busy={busy} onConfirm={() => void remove()}
+        </section>
+      )}      {deleting && <DeleteDialog item={deleting} resource={resource} busy={busy} onConfirm={() => void remove()}
         onCancel={() => setDeleting(null)} />}
       {listError ? (
         <div className="dash-empty"><p>{listError}</p><button className="dash-button" onClick={reload}>Tentar novamente</button></div>
@@ -271,19 +288,19 @@ function ResourceView({ resource }: { resource: Resource }) {
         <p className="dash-empty">Ainda não há registos nesta página.</p>
       ) : (
         <ul className="dash-list" aria-label={section.label}>
-          {page.items.map((item) => (
+          {page.items.filter((item) => item.id !== selected).map((item) => (
             <li key={item.id}>
               <div>
                 <strong>{displayValue(section.fields[0], item[section.fields[0].key])}</strong>
                 <p>#{item.id} · {displayValue(section.fields[1], item[section.fields[1].key])}</p>
               </div>
               <div className="dash-actions">
-                <button className="dash-button" disabled={busy} onClick={() => open(item)} aria-label={`Abrir registo #${item.id}`}>Abrir</button>
-                <button className="dash-button" disabled={busy} onClick={() => {
+                <IconButton icon="view" label={`Abrir registo #${item.id}`} disabled={busy} onClick={() => open(item)} />
+                <IconButton icon="delete" label={`Eliminar registo #${item.id}`} danger disabled={busy} onClick={() => {
                   open(item);
                   setSelected(null);
                   setDeleting(item);
-                }} aria-label={`Eliminar registo #${item.id}`}>Eliminar</button>
+                }} />
               </div>
             </li>
           ))}

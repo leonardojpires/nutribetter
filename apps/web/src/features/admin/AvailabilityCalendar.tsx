@@ -1,88 +1,63 @@
 import { useState } from 'react';
 
 const monthLabel = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' });
-const dayLabel = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'full' });
+const dayLabel = new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Lisbon' });
 const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const times = Array.from({ length: 48 }, (_, index) => {
+  const hour = String(Math.floor(index / 2)).padStart(2, '0');
+  return `${hour}:${index % 2 ? '30' : '00'}`;
+});
 
 function dateKey(date: Date) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
     .map((part) => String(part).padStart(2, '0')).join('-');
 }
 
-export function AvailabilityCalendar({ start, end }: { start: string; end: string }) {
-  const [startDay, setStartDay] = useState(start.slice(0, 10));
-  const [endDay, setEndDay] = useState(end.slice(0, 10));
-  const [startTime, setStartTime] = useState(start.slice(11) || '09:00');
-  const [endTime, setEndTime] = useState(end.slice(11) || '10:00');
-  const [target, setTarget] = useState<'start' | 'end'>('start');
-  const [month, setMonth] = useState(() => {
-    const date = start ? new Date(start) : new Date();
-    return new Date(date.getFullYear(), date.getMonth(), 1);
-  });
+function localInput(date: Date) {
+  return `${dateKey(date)}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+export function AvailabilityCalendar({ start }: { start: string }) {
+  const initial = start ? new Date(start) : new Date();
+  const [selectedDay, setSelectedDay] = useState(start ? start.slice(0, 10) : '');
+  const [time, setTime] = useState(start ? start.slice(11, 16) : '');
+  const [month, setMonth] = useState(() => new Date(initial.getFullYear(), initial.getMonth(), 1));
   const year = month.getFullYear();
   const index = month.getMonth();
   const offset = (month.getDay() + 6) % 7;
   const days = new Date(year, index + 1, 0).getDate();
   const today = dateKey(new Date());
-  const startsAt = startDay && startTime ? `${startDay}T${startTime}` : '';
-  const endsAt = endDay && endTime ? `${endDay}T${endTime}` : '';
-
-  function pick(day: string) {
-    if (target === 'start') {
-      setStartDay(day);
-      if (!endDay || endDay < day) setEndDay(day);
-      setTarget('end');
-    } else {
-      setEndDay(day);
-      if (!startDay || startDay > day) setStartDay(day);
-    }
-  }
-
-  function show(day: string) {
-    if (day) {
-      const date = new Date(`${day}T12:00`);
-      setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
-    }
-  }
+  const startDate = selectedDay && time ? new Date(`${selectedDay}T${time}`) : null;
+  const endDate = startDate ? new Date(startDate.getTime() + 60 * 60_000) : null;
 
   return (
     <div className="availability-picker">
-      <div className="availability-range" aria-label="Data a selecionar">
-        <button type="button" aria-pressed={target === 'start'} onClick={() => { setTarget('start'); show(startDay); }}>
-          <span>Início</span><strong>{startDay ? dayLabel.format(new Date(`${startDay}T12:00`)) : 'Escolher dia'}</strong>
-        </button>
-        <button type="button" aria-pressed={target === 'end'} onClick={() => { setTarget('end'); show(endDay); }}>
-          <span>Fim</span><strong>{endDay ? dayLabel.format(new Date(`${endDay}T12:00`)) : 'Escolher dia'}</strong>
-        </button>
+      <div className="availability-selected">
+        <span>Dia escolhido</span>
+        <strong>{selectedDay ? dayLabel.format(new Date(`${selectedDay}T12:00`)) : 'Escolhe um dia no calendário'}</strong>
       </div>
       <div className="availability-month">
         <button type="button" aria-label="Mês anterior" onClick={() => setMonth(new Date(year, index - 1, 1))}>‹</button>
         <strong aria-live="polite">{monthLabel.format(month)}</strong>
         <button type="button" aria-label="Mês seguinte" onClick={() => setMonth(new Date(year, index + 1, 1))}>›</button>
       </div>
-      <div className="availability-days" role="group" aria-label="Dias do mês">
+      <div className="availability-days" role="group" aria-label="Escolhe um dia">
         {weekdays.map((day) => <span key={day} aria-hidden="true">{day}</span>)}
         {Array.from({ length: offset }, (_, i) => <span key={`blank-${i}`} />)}
         {Array.from({ length: days }, (_, i) => {
           const date = new Date(year, index, i + 1);
           const day = dateKey(date);
-          const selected = day === startDay || day === endDay;
-          return (
-            <button key={day} type="button" aria-label={dayLabel.format(date)}
-              aria-current={day === today ? 'date' : undefined} aria-pressed={selected}
-              className={day > startDay && day < endDay && startDay ? 'in-range' : undefined}
-              onClick={() => pick(day)}>{i + 1}</button>
-          );
+          return <button key={day} type="button" aria-label={dayLabel.format(date)}
+            aria-current={day === today ? 'date' : undefined} aria-pressed={day === selectedDay}
+            disabled={day < today} onClick={() => setSelectedDay(day)}>{i + 1}</button>;
         })}
       </div>
-      <div className="availability-hours">
-        <label>Hora de início<input type="time" step={1} required value={startTime}
-          onChange={(event) => setStartTime(event.target.value)} /></label>
-        <label>Hora de fim<input type="time" step={1} required value={endTime}
-          onChange={(event) => setEndTime(event.target.value)} /></label>
-      </div>
-      <input type="hidden" name="startsAt" value={startsAt} />
-      <input type="hidden" name="endsAt" value={endsAt} />
+      <label className="availability-time">Hora da consulta<select required value={time} onChange={(event) => setTime(event.target.value)}>
+        <option value="">Seleciona uma hora</option>{times.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select></label>
+      <p id="availability-time-help" className="availability-duration">Formato 24 horas (HH:MM). Cada horário corresponde a uma consulta de 60 minutos. Podes adicionar outros horários no mesmo dia.</p>
+      <input type="hidden" name="startsAt" value={startDate ? localInput(startDate) : ''} />
+      <input type="hidden" name="endsAt" value={endDate ? localInput(endDate) : ''} />
     </div>
   );
 }
