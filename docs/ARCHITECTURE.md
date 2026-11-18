@@ -22,6 +22,7 @@ Public registration creates client accounts. Passwords are hashed with Node's sc
 - `infrastructure/config`: environment validation.
 - `infrastructure/database`: shared MySQL pool and future SQL repository adapters.
 - `infrastructure/groq`: factory for the server-side Groq SDK client. Set `GROQ_API_KEY` in the root `.env` or in the API hosting environment. `GROQ_MODEL` defaults to `openai/gpt-oss-20b`. Features that use Groq should create the client at their composition boundary. The key is required when creating the client.
+- `infrastructure/email`: reserved for a future Resend adapter. Keep `RESEND_API_KEY` and `RESEND_FROM_EMAIL` server-side. No email client or send flow is configured yet.
 - `presentation/http`: Express app, routes, controllers, and HTTP mapping.
 - `main.ts`: composition and process entry point.
 

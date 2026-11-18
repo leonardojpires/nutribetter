@@ -7,3 +7,4 @@ export interface LeadSubmission {
 }
 
 export type SaveLeadSubmission = (submission: LeadSubmission, userId: number | null) => Promise<boolean>;
+export type SendReport = (input: { email: string; preview: string; details: string; token: string }) => Promise<boolean>;

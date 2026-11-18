@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
-import type { LeadSubmission, SaveLeadSubmission } from '../../application/lead-submission.js';
+import type { LeadSubmission, SaveLeadSubmission, SendReport } from '../../application/lead-submission.js';
 import { sessionUserId } from './session.js';
 
 function object(value: unknown): Record<string, unknown> {
@@ -23,8 +23,8 @@ const options = {
 type Answers = LeadSubmission['answers'];
 export type GenerateReport = (answers: Answers) => Promise<{ preview: string; details: string }>;
 
-export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: string, generate: GenerateReport) {
-  const drafts = new Map<string, { answers: Answers; report: string; userId: number | null; expires: number; saving: boolean }>();
+export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: string, generate: GenerateReport, sendReport: SendReport) {
+  const drafts = new Map<string, { answers: Answers; preview: string; details: string; userId: number | null; expires: number; saving: boolean }>();
   let generating = 0;
 
   const protect: RequestHandler = (req, res, next) => {
@@ -61,7 +61,7 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
     try {
       const result = await generate(answers);
       const token = randomUUID();
-      drafts.set(token, { answers, report: `${result.preview}\n\n${result.details}`, userId, expires: Date.now() + 15 * 60_000, saving: false });
+      drafts.set(token, { answers, ...result, userId, expires: Date.now() + 15 * 60_000, saving: false });
       setTimeout(() => drafts.delete(token), 15 * 60_000).unref();
       res.json({ preview: result.preview, token });
     } catch {
@@ -89,13 +89,27 @@ export function leadHandlers(save: SaveLeadSubmission, origin: string, secret: s
     }
     draft.saving = true;
     try {
-      const saved = await save({ name, email, marketingConsent, answers: draft.answers, report: draft.report }, userId);
+      const report = `${draft.preview}\n\n${draft.details}`;
+      const saved = await save({ name, email, marketingConsent, answers: draft.answers, report }, userId);
       drafts.delete(token);
       if (!saved) {
         res.status(409).json({ message: 'Já respondeu ao questionário' });
         return;
       }
-      res.status(201).json({ submitted: true, userId });
+      const emailAccepted = await sendReport({ email, preview: draft.preview, details: draft.details, token })
+        .catch((error: unknown) => {
+          console.error('[resend] Unexpected failure while sending report email.', {
+            type: error instanceof Error ? error.name : typeof error,
+          });
+          return false;
+        });
+      if (!emailAccepted) console.warn('[leads] Report saved, but email was not accepted by Resend.');
+      res.status(201).json({ submitted: true, userId, emailAccepted });
+    } catch (error) {
+      console.error('[leads] Submission failed before email delivery.', {
+        type: error instanceof Error ? error.name : typeof error,
+      });
+      res.status(500).json({ message: 'Não foi possível guardar o contacto e relatório. Tenta novamente.' });
     } finally {
       draft.saving = false;
     }

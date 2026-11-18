@@ -17,6 +17,7 @@ export function QuestionnairePage() {
   const [stage, setStage] = useState<'questions' | 'contact' | 'sent'>('questions');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [emailAccepted, setEmailAccepted] = useState(false);
   const [draft, setDraft] = useState<{ preview: string; token: string } | null>(null);
   const question = questions[step];
 
@@ -48,7 +49,7 @@ export function QuestionnairePage() {
     setBusy(true);
     setError('');
     try {
-      const { userId } = await apiRequest<{ userId: number | null }>('leads', jsonRequest('POST', {
+      const result = await apiRequest<{ userId: number | null; emailAccepted: boolean }>('leads', jsonRequest('POST', {
         name: form.get('name'),
         email: form.get('email'),
         marketingConsent: form.has('marketingConsent'),
@@ -56,8 +57,9 @@ export function QuestionnairePage() {
       }));
       setAnswers({});
       setDraft(null);
+      setEmailAccepted(result.emailAccepted);
       setStage('sent');
-      if (userId !== null) markQuestionnaireAnswered(userId);
+      if (result.userId !== null) markQuestionnaireAnswered(result.userId);
     } catch (error) {
       if (error instanceof ApiError && error.status === 410) {
         setDraft(null);
@@ -118,7 +120,7 @@ export function QuestionnairePage() {
           <div className="report-contact">
             <p className="eyebrow">Queres receber o relatório completo?</p>
             <h2>Deixa o teu contacto</h2>
-            <p>Guardamos o relatório para o nutricionista e associamo-lo ao teu contacto. O envio por email ainda não está disponível.</p>
+            <p>Indica o teu email para receberes o relatório completo. Confirma que o endereço está correto antes de guardar.</p>
             <p className="question-privacy">O teu nome, email, respostas e relatório ficam disponíveis ao nutricionista na Nutribetter.</p>
             <form className="dash-editor" onSubmit={submit} aria-busy={busy}>
               <fieldset disabled={busy}>
@@ -131,7 +133,7 @@ export function QuestionnairePage() {
               </fieldset>
               {error && <p role="alert">{error}</p>}
               <div className="dash-actions">
-                <button className="dash-primary" disabled={busy}>{busy ? 'A guardar…' : 'Guardar contacto e relatório'}</button>
+                <button className="dash-primary" disabled={busy}>{busy ? 'A guardar e a enviar…' : 'Guardar contacto e relatório'}</button>
                 <button className="dash-button" type="button" disabled={busy} onClick={() => {
                   setError('');
                   setDraft(null);
@@ -145,7 +147,9 @@ export function QuestionnairePage() {
         <section className="question-card question-summary">
           <p className="eyebrow">Questionário concluído</p>
           <h1>O teu relatório foi guardado.</h1>
-          <p>O envio por email ainda não está disponível.</p>
+          <p role="status">{emailAccepted
+            ? 'A Resend aceitou o envio. Procura o relatório na caixa de entrada ou no spam.'
+            : 'O relatório foi guardado, mas o email não foi aceite para envio. Contacta-nos para receberes o relatório.'}</p>
           <Link className="action" to="/">Voltar ao início</Link>
         </section>
       )}

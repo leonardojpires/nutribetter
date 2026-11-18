@@ -1,5 +1,17 @@
 # Work log
 
+## Resend diagnostics
+
+Added server logs for missing configuration, rejected requests and accepted email IDs. Logs omit recipients, report content, credentials and raw provider messages.
+
+## Questionnaire report email
+
+The contact submission sends the complete report via Resend after saving it. The email has HTML and plain-text versions. The API returns whether Resend accepted the request and keeps the saved report if sending fails. Delivery requires a server API key and a verified sender domain.
+
+## Resend base setup
+
+Installed the official Resend Node SDK in the API workspace and added server-side environment placeholders for its API key and verified sender address. Email sending remains unconfigured.
+
 ## Questionnaire report preview
 
 Groq receives only validated questionnaire choices and returns a preview and details. The API exposes the preview and holds the full draft in process memory for 15 minutes. Saving the contact persists the report in the existing assessment record. No mail delivery is configured. Drafts require the preview and save requests to reach the same API instance.

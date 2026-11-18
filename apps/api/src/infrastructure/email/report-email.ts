@@ -1,0 +1,92 @@
+import { Resend } from 'resend';
+import type { SendReport } from '../../application/lead-submission.js';
+
+function escapeHtml(value: string) {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+function formatReport(value: string) {
+  const lines = value.replace(/\r\n?/g, '\n').split('\n');
+  const blocks: string[] = [];
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    blocks.push(`<p style="margin:0 0 16px;line-height:1.65">${paragraph.map(escapeHtml).join('<br>')}</p>`);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (!list.length) return;
+    blocks.push(`<ul style="margin:0 0 20px;padding-left:24px;line-height:1.7">${list.map((item) => `<li style="padding-left:4px;margin:0 0 8px">${escapeHtml(item)}</li>`).join('')}</ul>`);
+    list = [];
+  };
+
+  for (const line of lines) {
+    const bullet = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.+)$/);
+    if (bullet) {
+      flushParagraph();
+      list.push(bullet[1]);
+    } else if (!line.trim()) {
+      flushParagraph();
+      flushList();
+    } else {
+      flushList();
+      paragraph.push(line);
+    }
+  }
+  flushParagraph();
+  flushList();
+  return blocks.join('');
+}
+
+export function createReportEmail(source: NodeJS.ProcessEnv = process.env): SendReport {
+  const key = source.RESEND_API_KEY?.trim();
+  const from = source.RESEND_FROM_EMAIL?.trim();
+  const client = key && from ? new Resend(key) : null;
+  if (!client) {
+    console.warn('[resend] Report email unavailable. Missing configuration.', {
+      apiKeyConfigured: Boolean(key),
+      senderConfigured: Boolean(from),
+    });
+  }
+
+  return async ({ email, preview, details, token }) => {
+    if (!client || !from) return false;
+    const report = formatReport(details);
+    const { data, error } = await client.emails.send({
+      from,
+      to: email,
+      subject: 'O teu relatório Nutribetter',
+      text: `Nutribetter\n\nVisão geral\n${preview}\n\nRelatório completo\n${details}\n\nEste relatório é educativo e não substitui uma consulta com um nutricionista.`,
+      html: `<html lang="pt-PT"><body style="margin:0;background:#f7f5ef;color:#26352f;font:16px Arial,sans-serif">
+        <div style="max-width:600px;margin:0 auto;padding:24px">
+          <div style="background:#315c48;color:#fff;padding:20px 24px"><strong>Nutribetter</strong>
+            <h1 style="margin:8px 0 0;font-size:26px">O teu relatório de hábitos</h1></div>
+          <div style="background:#fff;padding:24px">
+            <div style="background:#e4ebdc;padding:16px;margin-bottom:24px">
+              <h2 style="font-size:19px;margin:0 0 8px">Visão geral</h2>
+              <p style="margin:0;line-height:1.65">${escapeHtml(preview)}</p>
+            </div>
+            <h2 style="font-size:21px;margin:0 0 12px">Relatório completo</h2>
+            ${report}
+            <p style="border-top:1px solid #d4ded2;padding-top:16px;font-size:14px">Este relatório é educativo e não substitui uma consulta com um nutricionista.</p>
+          </div>
+        </div></body></html>`,
+    }, { idempotencyKey: `questionnaire-report/${token}` });
+    if (error || !data?.id) {
+      const message = error?.message ?? '';
+      const reason = /testing emails|own email address/i.test(message) ? 'test_recipient_restriction'
+        : /domain.*(?:not verified|unverified)|verify.*domain/i.test(message) ? 'sender_domain_not_verified'
+        : undefined;
+      console.error('[resend] Report email rejected or unconfirmed.', {
+        code: error?.name ?? 'missing_email_id',
+        status: error?.statusCode,
+        reason,
+        message: message.slice(0, 300),
+      });
+      return false;
+    }
+    console.info('[resend] Report email accepted.', { emailId: data.id });
+    return true;
+  };
+}
