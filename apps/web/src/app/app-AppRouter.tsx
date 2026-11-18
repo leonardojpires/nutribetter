@@ -53,7 +53,7 @@ export function AppRouter() {
           <Route path="/autenticacao" element={<AuthPage />} />
           <Route path="/questionario" element={<QuestionnairePage />} />
           <Route path="/agendar" element={<BookingPage />} />
-          <Route path="/dashboard/:resource?" element={<Dashboard />} />
+          <Route path="/area-do-nutricionista/:section?" element={<Dashboard />} />
         </Route>
       </Routes>
     </BrowserRouter>

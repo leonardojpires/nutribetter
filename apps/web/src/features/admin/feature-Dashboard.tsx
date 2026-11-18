@@ -382,24 +382,36 @@ function ResourceView({ resource }: { resource: Resource }) {
   );
 }
 
+const sectionPaths: Record<Resource, string> = {
+  appointments: 'consultas',
+  clients: 'clientes',
+  'follow-ups': 'acompanhamentos',
+  availability: 'disponibilidade',
+  leads: 'contactos',
+  'lead-assessments': 'avaliacoes',
+};
+
+const dashboardPath = '/area-do-nutricionista';
+
 export function Dashboard() {
   const { user, loading, error } = useSession();
-  const { resource } = useParams();
+  const { section } = useParams();
+  const resource = (Object.keys(sectionPaths) as Resource[]).find((key) => sectionPaths[key] === section);
   if (loading || error) return <main className="content-width dash-empty" role="status">{error || 'A verificar a sessão…'}</main>;
   if (!user) return <Navigate to="/autenticacao" replace />;
   if (user.role !== 'NUTRITIONIST') return <main className="content-width dash-empty">Área reservada ao nutricionista.</main>;
-  if (!resource || !Object.hasOwn(sections, resource)) return <Navigate to="/dashboard/appointments" replace />;
+  if (!resource) return <Navigate to={`${dashboardPath}/consultas`} replace />;
 
   return (
     <main className="dashboard content-width">
       <header className="dash-header"><h1>Área do nutricionista</h1></header>
       <div className="dash-layout">
         <nav className="dash-nav" aria-label="Gestão do consultório">
-          {Object.entries(sections).map(([key, section]) => (
-            <NavLink key={key} to={`/dashboard/${key}`}>{section.label}</NavLink>
+          {(Object.keys(sections) as Resource[]).map((key) => (
+            <NavLink key={key} to={`${dashboardPath}/${sectionPaths[key]}`}>{sections[key].label}</NavLink>
           ))}
         </nav>
-        <ResourceView key={`${user.id}:${resource}`} resource={resource as Resource} />
+        <ResourceView key={`${user.id}:${resource}`} resource={resource} />
       </div>
     </main>
   );
