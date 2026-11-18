@@ -1,5 +1,13 @@
 # Work log
 
+## Dashboard feedback
+
+Replaced the inline delete confirmation with a native accessible dialog and moved create, update, delete, and request error feedback into dismissible success/error toasts.
+
+## Nutritionist dashboard
+
+Added the role gated dashboard and connected all six administrative resources to the shared browser API gateway. The dashboard uses the existing session cookie and same origin API proxy. Availability requires migration 002.
+
 ## Administrative API
 
 Added MySQL repositories, HTTP handlers and separate routes for clients, appointments, follow-ups, leads, lead assessments and availability. Requests require a nutritionist session, and scheduling writes check overlapping appointments within a transaction. Added a migration for availability windows. The migration was not applied to the remote database.

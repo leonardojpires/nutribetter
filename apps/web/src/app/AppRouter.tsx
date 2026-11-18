@@ -2,6 +2,7 @@ import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { AuthPage } from '../features/auth/AuthPage';
 import { useSession } from '../features/auth/SessionContext';
 import { SiteLayout } from '../shared/layout/SiteLayout';
+import { Dashboard } from '../features/admin/Dashboard';
 
 function HomePage() {
   const { user, loading } = useSession();
@@ -45,6 +46,7 @@ export function AppRouter() {
         <Route element={<SiteLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/autenticacao" element={<AuthPage />} />
+          <Route path="/dashboard/:resource?" element={<Dashboard />} />
         </Route>
       </Routes>
     </BrowserRouter>

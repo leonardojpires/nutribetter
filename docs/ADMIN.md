@@ -1,5 +1,7 @@
 # Administrative API
 
+The nutritionist dashboard is available at `/dashboard` via the account menu. The browser API gateway shares the existing session cookie across auth and admin calls. In production, route `/api` to Express from the same origin as the frontend and serve the SPA for deep links under `/dashboard`.
+
 All resources use `/api/admin/<resource>`. Requests need the existing session cookie and a user whose database role is `NUTRITIONIST`. Writes need an `Origin` matching `WEB_ORIGIN`.
 
 Use `GET /` to list, `GET /:id` to read, `POST /` to create, `PUT /:id` to replace and `DELETE /:id` to delete. Lists return up to 100 items. Pass the returned `nextAfter` as `?after=<id>` when it is non-null. Writes accept JSON.

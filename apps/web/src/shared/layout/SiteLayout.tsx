@@ -42,6 +42,7 @@ export function SiteLayout() {
               <summary className="account-link" ref={trigger}>{user.name}</summary>
               <div className="account-menu-panel">
                 <NavLink to="/autenticacao" onClick={closeMenu}>A minha conta</NavLink>
+                {user.role === 'NUTRITIONIST' && <NavLink to="/dashboard" onClick={closeMenu}>Área do nutricionista</NavLink>}
                 <button type="button" disabled={signingOut} onClick={() => void logout()}>
                   {signingOut ? 'A terminar sessão…' : 'Terminar sessão'}
                 </button>

@@ -1,0 +1,325 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Navigate, NavLink, useParams } from 'react-router';
+import { adminApi, type Item, type Page, type Resource } from '../../shared/api/admin';
+import { ApiError } from '../../shared/api/gateway';
+import { useSession } from '../auth/SessionContext';
+import { sections, type Field } from './resources';
+import { AvailabilityCalendar } from './AvailabilityCalendar';
+
+function errorMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : 'Não foi possível ligar à API. Tenta novamente.';
+}
+
+function formValue(field: Field, value: unknown): string {
+  if (value == null) return '';
+  if (field.type === 'json') return JSON.stringify(value, null, 2);
+  if (field.type === 'datetime-local') {
+    const date = new Date(String(value));
+    if (Number.isNaN(date.getTime())) return '';
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  }
+  return String(value);
+}
+
+function readForm(form: HTMLFormElement, fields: Field[], current?: Item | null) {
+  const data = new FormData(form);
+  const body: Record<string, unknown> = {};
+  for (const field of fields) {
+    const raw = String(data.get(field.key) ?? '').trim();
+    if (field.type === 'checkbox') body[field.key] = data.has(field.key);
+    else if (field.type === 'datetime-local') {
+      if (!raw && (field.key === 'startsAt' || field.key === 'endsAt')) {
+        throw new ApiError(400, 'Escolhe o dia e a hora de início e de fim.');
+      }
+      const date = new Date(raw);
+      if (Number.isNaN(date.getTime())) throw new ApiError(400, 'Indica uma data e hora válidas.');
+      const previous = current?.[field.key];
+      const localTime = raw.length === 16 ? `${raw}:00` : raw;
+      body[field.key] = typeof previous === 'string' && localTime === formValue(field, previous)
+        ? previous : date.toISOString();
+    } else if (field.type === 'number') body[field.key] = Number(raw);
+    else if (field.type === 'json') {
+      try {
+        const value: unknown = JSON.parse(raw);
+        if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
+        body[field.key] = value;
+      } catch {
+        throw new ApiError(400, 'As respostas devem ser um objeto JSON válido.');
+      }
+    } else body[field.key] = field.optional && !raw ? null : raw;
+  }
+  if (typeof body.startsAt === 'string' && typeof body.endsAt === 'string' && body.startsAt >= body.endsAt) {
+    throw new ApiError(400, 'Escolhe um fim posterior ao início.');
+  }
+  return body;
+}
+
+function Editor({ resource, fields, item, busy, onSubmit, onClose }: {
+  resource: Resource;
+  fields: Field[];
+  item: Item | null;
+  busy: boolean;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onClose: () => void;
+}) {
+  return (
+    <form className="dash-editor" onSubmit={onSubmit}>
+      <h3>{item ? `Editar registo #${item.id}` : 'Novo registo'}</h3>
+      <fieldset disabled={busy}>
+        {resource === 'availability' ? (
+          <AvailabilityCalendar start={formValue(fields[0], item?.startsAt)} end={formValue(fields[1], item?.endsAt)} />
+        ) : fields.map((field) => (
+          <label key={field.key} className={field.type === 'checkbox' ? 'dash-check' : undefined}>
+            {field.label}
+            {field.options ? (
+              <select name={field.key} defaultValue={formValue(field, item?.[field.key]) || field.options[0][0]}>
+                {field.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            ) : field.type === 'textarea' || field.type === 'json' ? (
+              <textarea name={field.key} rows={4} required={!field.optional} maxLength={field.max}
+                placeholder={field.type === 'json' ? '{}' : undefined}
+                defaultValue={formValue(field, item?.[field.key])} />
+            ) : field.type === 'checkbox' ? (
+              <input name={field.key} type="checkbox" defaultChecked={Boolean(item?.[field.key])} />
+            ) : (
+              <input name={field.key} type={field.type ?? 'text'} required={!field.optional}
+                maxLength={field.max} min={field.type === 'number' ? 1 : undefined}
+                step={field.type === 'datetime-local' ? 1 : undefined}
+                defaultValue={formValue(field, item?.[field.key])} />
+            )}
+          </label>
+        ))}
+      </fieldset>
+      {fields.some((field) => field.type === 'datetime-local') && <p>As horas seguem o fuso horário do teu dispositivo.</p>}
+      <div className="dash-actions">
+        <button className="dash-primary" disabled={busy}>{busy ? 'A guardar…' : 'Guardar'}</button>
+        <button type="button" className="dash-button" disabled={busy} onClick={onClose}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+function displayValue(field: Field, value: unknown) {
+  if (value == null || value === '') return '—';
+  if (field.type === 'datetime-local') return new Date(String(value)).toLocaleString('pt-PT', {
+    dateStyle: 'medium', timeStyle: 'short',
+  });
+  if (field.type === 'checkbox') return value ? 'Sim' : 'Não';
+  if (field.type === 'json') return JSON.stringify(value, null, 2);
+  return field.options?.find(([key]) => key === value)?.[1] ?? String(value);
+}
+
+function DeleteDialog({ item, busy, onConfirm, onCancel }: {
+  item: Item;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = document.querySelector<HTMLDialogElement>('.delete-dialog');
+    dialog?.showModal();
+    dialog?.querySelector<HTMLButtonElement>('[data-cancel]')?.focus();
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && busy) event.preventDefault();
+    }
+    dialog?.addEventListener('keydown', onKeyDown);
+    return () => {
+      dialog?.removeEventListener('keydown', onKeyDown);
+      if (dialog?.open) dialog.close();
+      previous?.focus();
+    };
+  }, [busy]);
+
+  return (
+    <dialog className="delete-dialog" aria-labelledby="delete-title"
+      onCancel={(event) => { if (busy) event.preventDefault(); else onCancel(); }}
+      onClick={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
+      <h3 id="delete-title">Eliminar o registo #{item.id}?</h3>
+      <p>Esta ação não pode ser anulada.</p>
+      <div className="dash-actions">
+        <button className="dash-danger" disabled={busy} onClick={onConfirm}>{busy ? 'A eliminar…' : 'Eliminar registo'}</button>
+        <button className="dash-button" data-cancel disabled={busy} onClick={onCancel}>Cancelar</button>
+      </div>
+    </dialog>
+  );
+}
+
+function ResourceView({ resource }: { resource: Resource }) {
+  const section = sections[resource];
+  const [page, setPage] = useState<Page | null>(null);
+  const [cursors, setCursors] = useState([0]);
+  const [revision, setRevision] = useState(0);
+  const [listError, setListError] = useState('');
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [editor, setEditor] = useState<Item | null>();
+  const [selected, setSelected] = useState<number | null>(null);
+  const [detail, setDetail] = useState<Item | null>(null);
+  const [deleting, setDeleting] = useState<Item | null>(null);
+  const [busy, setBusy] = useState(false);
+  const after = cursors[cursors.length - 1];
+
+  useEffect(() => {
+    const controller = new AbortController();
+    adminApi.list(resource, after, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setPage(result); })
+      .catch((error) => { if (!controller.signal.aborted) setListError(errorMessage(error)); });
+    return () => controller.abort();
+  }, [resource, after, revision]);
+
+  useEffect(() => {
+    if (selected === null) return;
+    const controller = new AbortController();
+    adminApi.read(resource, selected, controller.signal)
+      .then(({ item }) => { if (!controller.signal.aborted) setDetail(item); })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setToast({ type: 'error', message: errorMessage(error) });
+          setSelected(null);
+        }
+      });
+    return () => controller.abort();
+  }, [resource, selected]);
+
+  function reload() {
+    setPage(null);
+    setListError('');
+    setRevision((value) => value + 1);
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setToast(null);
+    try {
+      const body = readForm(event.currentTarget, section.fields, editor);
+      setBusy(true);
+      const { item } = await adminApi.save(resource, editor?.id, body);
+      setToast({ type: 'success', message: editor ? 'Alterações guardadas.' : 'Registo criado.' });
+      setEditor(undefined);
+      setDetail(item);
+      setSelected(item.id);
+      reload();
+    } catch (error) {
+      setToast({ type: 'error', message: errorMessage(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!deleting || busy) return;
+    setToast(null);
+    setBusy(true);
+    try {
+      await adminApi.remove(resource, deleting.id);
+      setDeleting(null);
+      setToast({ type: 'success', message: 'Registo eliminado.' });
+      if (page?.items.length === 1 && after > 0) setCursors(cursors.slice(0, -1));
+      reload();
+    } catch (error) {
+      setToast({ type: 'error', message: errorMessage(error) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function open(item: Item | null) {
+    setToast(null);
+    setDetail(null);
+    setDeleting(null);
+    setEditor(item === null ? null : undefined);
+    setSelected(item?.id ?? null);
+  }
+
+  return (
+    <section className="dash-resource" aria-labelledby="resource-title">
+      <div className="dash-heading">
+        <div><h2 id="resource-title">{section.label}</h2><p>{section.description}</p></div>
+        <button className="dash-primary" disabled={busy} onClick={() => open(null)}>Criar registo</button>
+      </div>
+      {toast && <div className={`dash-toast ${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>
+        <span>{toast.message}</span>
+        <button className="toast-close" aria-label="Fechar notificação" onClick={() => setToast(null)}>×</button>
+      </div>}
+      {editor !== undefined && <Editor key={editor?.id ?? 'new'} resource={resource} fields={section.fields} item={editor}
+        busy={busy} onSubmit={save} onClose={() => { setEditor(undefined); setToast(null); }} />}
+      {selected !== null && (
+        <div className="dash-editor">
+          <h3>Registo #{selected}</h3>
+          {detail ? (
+            <dl className="dash-details">
+              {section.fields.map((field) => <div key={field.key}><dt>{field.label}</dt><dd>{displayValue(field, detail[field.key])}</dd></div>)}
+            </dl>
+          ) : <p role="status">A carregar o registo…</p>}
+          <div className="dash-actions">
+            {detail && <button className="dash-primary" onClick={() => { setEditor(detail); setSelected(null); }}>Editar</button>}
+            <button className="dash-button" onClick={() => setSelected(null)}>Fechar</button>
+          </div>
+        </div>
+      )}
+      {deleting && <DeleteDialog item={deleting} busy={busy} onConfirm={() => void remove()}
+        onCancel={() => setDeleting(null)} />}
+      {listError ? (
+        <div className="dash-empty"><p>{listError}</p><button className="dash-button" onClick={reload}>Tentar novamente</button></div>
+      ) : !page ? (
+        <p className="dash-empty" role="status">A carregar registos…</p>
+      ) : page.items.length === 0 ? (
+        <p className="dash-empty">Ainda não há registos nesta página.</p>
+      ) : (
+        <ul className="dash-list" aria-label={section.label}>
+          {page.items.map((item) => (
+            <li key={item.id}>
+              <div>
+                <strong>{displayValue(section.fields[0], item[section.fields[0].key])}</strong>
+                <p>#{item.id} · {displayValue(section.fields[1], item[section.fields[1].key])}</p>
+              </div>
+              <div className="dash-actions">
+                <button className="dash-button" disabled={busy} onClick={() => open(item)} aria-label={`Abrir registo #${item.id}`}>Abrir</button>
+                <button className="dash-button" disabled={busy} onClick={() => {
+                  open(item);
+                  setSelected(null);
+                  setDeleting(item);
+                }} aria-label={`Eliminar registo #${item.id}`}>Eliminar</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {page && (after > 0 || page.nextAfter !== null) && (
+        <nav className="dash-actions" aria-label="Paginação">
+          <button className="dash-button" disabled={after === 0 || busy} onClick={() => {
+            setPage(null); setCursors(cursors.slice(0, -1));
+          }}>Anterior</button>
+          <button className="dash-button" disabled={page.nextAfter === null || busy} onClick={() => {
+            if (page.nextAfter === null) return;
+            setPage(null); setCursors([...cursors, page.nextAfter]);
+          }}>Seguinte</button>
+        </nav>
+      )}
+    </section>
+  );
+}
+
+export function Dashboard() {
+  const { user, loading, error } = useSession();
+  const { resource } = useParams();
+  if (loading || error) return <main className="content-width dash-empty" role="status">{error || 'A verificar a sessão…'}</main>;
+  if (!user) return <Navigate to="/autenticacao" replace />;
+  if (user.role !== 'NUTRITIONIST') return <main className="content-width dash-empty">Área reservada ao nutricionista.</main>;
+  if (!resource || !Object.hasOwn(sections, resource)) return <Navigate to="/dashboard/appointments" replace />;
+
+  return (
+    <main className="dashboard content-width">
+      <header className="dash-header"><h1>Área do nutricionista</h1></header>
+      <div className="dash-layout">
+        <nav className="dash-nav" aria-label="Gestão do consultório">
+          {Object.entries(sections).map(([key, section]) => (
+            <NavLink key={key} to={`/dashboard/${key}`}>{section.label}</NavLink>
+          ))}
+        </nav>
+        <ResourceView key={`${user.id}:${resource}`} resource={resource as Resource} />
+      </div>
+    </main>
+  );
+}

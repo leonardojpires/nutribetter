@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { apiRequest, jsonRequest } from '../../shared/api/gateway';
 
 interface User {
   id: number;
@@ -17,11 +18,8 @@ const SessionContext = createContext<{
 } | null>(null);
 
 async function request(path: string, init?: RequestInit): Promise<User | null> {
-  const response = await fetch(`/api/auth/${path}`, { ...init, credentials: 'same-origin' });
-  if (response.status === 204) return null;
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.message ?? 'Não foi possível concluir o pedido.');
-  return data.user;
+  const data = await apiRequest<{ user: User | null } | undefined>(`auth/${path}`, init);
+  return data?.user ?? null;
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -46,11 +44,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const submitSession: SubmitSession = async (action, fields) => {
     setError('');
-    setUser(await request(action, {
-      method: 'POST',
-      headers: fields ? { 'Content-Type': 'application/json' } : undefined,
-      body: fields ? JSON.stringify(Object.fromEntries(fields)) : undefined,
-    }));
+    setUser(await request(action, fields ? jsonRequest('POST', Object.fromEntries(fields)) : { method: 'POST' }));
   };
 
   return <SessionContext.Provider value={{ user, loading, error, submitSession }}>{children}</SessionContext.Provider>;
