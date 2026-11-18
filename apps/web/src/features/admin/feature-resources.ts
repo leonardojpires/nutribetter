@@ -1,4 +1,4 @@
-import type { Resource } from '../../shared/api/admin';
+import type { Resource } from '../../shared/api/shared-admin';
 
 export interface Field {
   key: string;

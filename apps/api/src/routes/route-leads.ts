@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import type { SaveLeadSubmission, SendReport } from '../application/lead-submission.js';
-import { leadHandlers, type GenerateReport } from '../presentation/http/lead-submission.js';
+import type { SaveLeadSubmission, SendReport } from '../application/application-lead-submission.js';
+import { leadHandlers, type GenerateReport } from '../presentation/http/presentation-lead-submission.js';
 
 export function createLeadRouter(save: SaveLeadSubmission, origin: string, secret: string, generate: GenerateReport, sendReport: SendReport) {
   const router = Router();

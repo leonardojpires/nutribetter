@@ -1,4 +1,4 @@
-import { apiRequest, jsonRequest } from './gateway';
+import { apiRequest, jsonRequest } from './shared-gateway';
 
 export type Resource = 'appointments' | 'clients' | 'follow-ups' | 'availability' | 'leads' | 'lead-assessments';
 export type Item = Record<string, unknown> & { id: number };

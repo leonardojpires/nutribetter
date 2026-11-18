@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
-import { resources, type AdminRepository } from '../application/admin.js';
-import { adminHandlers } from '../presentation/http/admin.js';
+import { resources, type AdminRepository } from '../application/application-admin.js';
+import { adminHandlers } from '../presentation/http/presentation-admin.js';
 
 export function createAdminRouter(repository: AdminRepository, authorize: RequestHandler) {
   const router = Router();

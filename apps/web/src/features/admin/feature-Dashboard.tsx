@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router';
-import { adminApi, type Item, type Page, type Resource } from '../../shared/api/admin';
-import { ApiError } from '../../shared/api/gateway';
-import { useSession } from '../auth/SessionContext';
-import { sections, type Field } from './resources';
-import { AvailabilityCalendar } from './AvailabilityCalendar';
+import { adminApi, type Item, type Page, type Resource } from '../../shared/api/shared-admin';
+import { ApiError } from '../../shared/api/shared-gateway';
+import { useSession } from '../auth/feature-SessionContext';
+import { sections, type Field } from './feature-resources';
+import { AvailabilityCalendar } from './feature-AvailabilityCalendar';
 
 function IconButton({ icon, label, danger = false, disabled, onClick }: {
   icon: 'view' | 'edit' | 'delete' | 'close';

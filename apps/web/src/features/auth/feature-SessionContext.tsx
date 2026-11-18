@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiRequest, jsonRequest } from '../../shared/api/gateway';
+import { apiRequest, jsonRequest } from '../../shared/api/shared-gateway';
 
 interface User {
   id: number;

@@ -1,6 +1,6 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { AdminConflict, type AdminRepository, type Fields, type RecordData, type Resource } from '../../application/admin.js';
-import type { SendAppointmentConfirmation } from '../../application/admin.js';
+import { AdminConflict, type AdminRepository, type Fields, type RecordData, type Resource } from '../../application/application-admin.js';
+import type { SendAppointmentConfirmation } from '../../application/application-admin.js';
 
 const tables = {
   clients: { name: 'users', fields: { name: 'name', email: 'email' }, scope: "role = 'CLIENT'" },

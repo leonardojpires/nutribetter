@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import type { SendReport } from '../../application/lead-submission.js';
+import type { SendReport } from '../../application/application-lead-submission.js';
 
 function escapeHtml(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

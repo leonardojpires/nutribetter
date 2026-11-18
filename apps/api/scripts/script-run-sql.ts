@@ -2,7 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
-import { readDatabaseUrl } from '../src/infrastructure/config/env.js';
+import { readDatabaseUrl } from '../src/infrastructure/config/infrastructure-env.js';
 
 async function main(): Promise<void> {
   const operation = process.argv[2];

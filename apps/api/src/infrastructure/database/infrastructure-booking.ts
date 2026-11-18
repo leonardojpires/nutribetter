@@ -1,6 +1,6 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { BookingRepository, BookingSlot } from '../../application/booking.js';
-import { isAvailabilityWindowAllowed } from '../../domain/availability/business-hours.js';
+import type { BookingRepository, BookingSlot } from '../../application/application-booking.js';
+import { isAvailabilityWindowAllowed } from '../../domain/availability/domain-business-hours.js';
 
 const slotMinutes = 60;
 

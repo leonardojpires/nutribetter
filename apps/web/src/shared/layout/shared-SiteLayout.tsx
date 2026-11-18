@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
-import { useSession } from '../../features/auth/SessionContext';
+import { useSession } from '../../features/auth/feature-SessionContext';
 
 export function SiteLayout() {
   const { user, loading, submitSession } = useSession();

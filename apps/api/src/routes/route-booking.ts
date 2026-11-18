@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import type { BookingRepository } from '../application/booking.js';
-import { bookingHandlers } from '../presentation/http/booking.js';
-import type { UserRepository } from '../domain/users/users.js';
+import type { BookingRepository } from '../application/application-booking.js';
+import { bookingHandlers } from '../presentation/http/presentation-booking.js';
+import type { UserRepository } from '../domain/users/domain-users.js';
 
 export function createBookingRouter(repository: BookingRepository, origin: string, users: UserRepository, secret: string) {
   const router = Router();

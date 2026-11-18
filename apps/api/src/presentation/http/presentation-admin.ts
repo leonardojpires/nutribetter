@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express';
-import { AdminConflict, type AdminRepository, type Fields, type Resource } from '../../application/admin.js';
-import type { UserRepository } from '../../domain/users/users.js';
-import { sessionUserId } from './session.js';
-import { isAppointmentStartAllowed, isAvailabilityWindowAllowed } from '../../domain/availability/business-hours.js';
+import { AdminConflict, type AdminRepository, type Fields, type Resource } from '../../application/application-admin.js';
+import type { UserRepository } from '../../domain/users/domain-users.js';
+import { sessionUserId } from './presentation-session.js';
+import { isAppointmentStartAllowed, isAvailabilityWindowAllowed } from '../../domain/availability/domain-business-hours.js';
 
 function identifier(value: unknown): number | null {
   if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) return null;

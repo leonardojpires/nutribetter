@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ApiError, apiRequest, jsonRequest } from '../../shared/api/gateway';
-import { useSession } from '../auth/SessionContext';
+import { ApiError, apiRequest, jsonRequest } from '../../shared/api/shared-gateway';
+import { useSession } from '../auth/feature-SessionContext';
 
 interface Slot { nutritionistId: number; nutritionistName: string; startsAt: string; endsAt: string }
 

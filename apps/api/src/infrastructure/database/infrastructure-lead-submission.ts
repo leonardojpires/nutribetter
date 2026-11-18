@@ -1,5 +1,5 @@
 import type { Pool, ResultSetHeader } from 'mysql2/promise';
-import type { SaveLeadSubmission } from '../../application/lead-submission.js';
+import type { SaveLeadSubmission } from '../../application/application-lead-submission.js';
 
 export function createLeadSubmissionRepository(pool: Pool): SaveLeadSubmission {
   return async ({ name, email, marketingConsent, answers, report }, userId) => {

@@ -1,5 +1,5 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { User, UserRepository } from '../../domain/users/users.js';
+import type { User, UserRepository } from '../../domain/users/domain-users.js';
 
 const columns = 'id, name, email, password_hash AS passwordHash, role, questionnaire_answered AS questionnaireAnswered, created_at AS createdAt, updated_at AS updatedAt';
 
