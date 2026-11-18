@@ -22,3 +22,15 @@ export function createDatabasePool(settings: DatabaseSettings): Pool {
     timezone: 'Z',
   });
 }
+
+export function createEnzonicPool(databaseUrl: string): Pool {
+  return mysql.createPool({
+    uri: databaseUrl,
+    ssl: {},
+    charset: 'utf8mb4',
+    connectionLimit: 10,
+    waitForConnections: true,
+    queueLimit: 50,
+    timezone: 'Z',
+  });
+}

@@ -16,3 +16,9 @@ Added the initial SQL migration, a repeatable development seed for both user rol
 Added domain types and lookup contracts for users, appointments, follow-ups, leads, and lead assessments. Create and update contracts belong to the features that need them.
 
 The MySQL client was unavailable in this workspace. SQL was reviewed statically and was not applied to a live database.
+
+## SQL commands
+
+Added `db:schema`, `db:migrate`, and `db:seed` using a dedicated MySQL connection and shared database configuration. Migration execution remains explicit, with no history table. No SQL was executed against a database during this change.
+
+Updated database configuration and SQL execution for Enzonic managed MySQL. Enzonic documents MySQL 8.4, TLS-required connections, and `DATABASE_URL`; the pool and SQL runner now use that URL and TLS. Removed database creation and the assumed database name from the schema. Existing tables are preserved by `CREATE TABLE IF NOT EXISTS`.

@@ -7,6 +7,9 @@
     "apps/web"
   ],
   "scripts": {
+    "db:schema": "node --env-file-if-exists=.env --import tsx apps/api/scripts/run-sql.ts schema",
+    "db:migrate": "node --env-file-if-exists=.env --import tsx apps/api/scripts/run-sql.ts migrations",
+    "db:seed": "node --env-file-if-exists=.env --import tsx apps/api/scripts/run-sql.ts seeds",
     "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w @nutricao/api\" \"npm run dev -w @nutricao/web\"",
     "build": "npm run build -w @nutricao/api && npm run build -w @nutricao/web",
     "typecheck": "npm run typecheck -w @nutricao/api && npm run typecheck -w @nutricao/web"

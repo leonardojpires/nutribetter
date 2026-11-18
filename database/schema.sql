@@ -1,10 +1,4 @@
-CREATE DATABASE IF NOT EXISTS plataforma_nutricao
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
-
-USE plataforma_nutricao;
-
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(150) NOT NULL,
   email VARCHAR(255) NOT NULL,
@@ -16,7 +10,7 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE appointments (
+CREATE TABLE IF NOT EXISTS appointments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   client_id INT UNSIGNED NOT NULL,
   nutritionist_id INT UNSIGNED NOT NULL,
@@ -32,7 +26,7 @@ CREATE TABLE appointments (
   CONSTRAINT fk_appointments_nutritionist FOREIGN KEY (nutritionist_id) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE follow_ups (
+CREATE TABLE IF NOT EXISTS follow_ups (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   appointment_id INT UNSIGNED NOT NULL,
   notes TEXT NOT NULL,
@@ -43,7 +37,7 @@ CREATE TABLE follow_ups (
   CONSTRAINT fk_follow_ups_appointment FOREIGN KEY (appointment_id) REFERENCES appointments (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE leads (
+CREATE TABLE IF NOT EXISTS leads (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   name VARCHAR(150) NOT NULL,
   email VARCHAR(255) NOT NULL,
@@ -56,7 +50,7 @@ CREATE TABLE leads (
   KEY ix_leads_status_created (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE lead_assessments (
+CREATE TABLE IF NOT EXISTS lead_assessments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   lead_id INT UNSIGNED NOT NULL,
   answers JSON NOT NULL,
