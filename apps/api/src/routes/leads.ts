@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import type { SaveLeadSubmission } from '../application/lead-submission.js';
-import { submitLead } from '../presentation/http/lead-submission.js';
+import { leadHandlers, type GenerateReport } from '../presentation/http/lead-submission.js';
 
-export function createLeadRouter(save: SaveLeadSubmission, origin: string, secret: string) {
+export function createLeadRouter(save: SaveLeadSubmission, origin: string, secret: string, generate: GenerateReport) {
   const router = Router();
-  router.post('/', submitLead(save, origin, secret));
+  const { protect, preview, submit } = leadHandlers(save, origin, secret, generate);
+  router.post('/preview', protect, preview);
+  router.post('/', protect, submit);
   return router;
 }

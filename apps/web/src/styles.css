@@ -294,6 +294,32 @@ button:disabled { opacity: 0.6; }
 .question-summary > p:not(.eyebrow) { margin-block: 1rem; color: #4c5a50; line-height: 1.7; }
 .question-summary .text-action { display: block; margin-top: 1rem; }
 
+.report-card { max-width: 46rem; }
+.report-heading { padding-bottom: 1.25rem; border-bottom: 1px solid #d4ded2; }
+.report-heading h1 { margin-block: 0.55rem; font-size: clamp(2rem, 6vw, 3rem); }
+.report-intro { color: #59665b; line-height: 1.6; }
+.report-preview {
+  margin: 1.25rem 0;
+  padding: 1.25rem;
+  border-left: 4px solid #92502e;
+  background: #f1efe6;
+  color: #26352f;
+  font: 500 1.15rem/1.75 Georgia, serif;
+}
+.report-note { display: flex; gap: 0.75rem; padding: 0.9rem; border-radius: 0.4rem; background: #e4ebdc; }
+.report-note span { color: #315c48; font-size: 1.2rem; }
+.report-note p { color: #3d5144; font-size: 0.9rem; line-height: 1.5; }
+.report-answers { margin-block: 1rem 1.5rem; }
+.report-answers summary { min-height: 44px; padding-block: 0.6rem; cursor: pointer; font-weight: 650; }
+.report-answers dl { display: grid; gap: 0.75rem; padding-block: 0.75rem; }
+.report-answers dl div { padding: 0.75rem; border-radius: 0.4rem; background: #f1efe6; }
+.report-answers dt { color: #59665b; font-size: 0.85rem; }
+.report-answers dd { margin-top: 0.25rem; font-weight: 600; }
+.report-contact { margin-inline: -0.5rem; padding: 1.25rem 0.5rem 0; border-top: 1px solid #d4ded2; }
+.report-contact h2 { margin-block: 0.4rem; font: 500 1.7rem/1.2 Georgia, serif; }
+.report-contact > p:not(.eyebrow, .question-privacy) { color: #4c5a50; line-height: 1.6; }
+.report-contact .dash-editor { margin-top: 1rem; padding: 0; border: 0; background: transparent; }
+
 @media (min-width: 48rem) {
   .content-width { width: min(100% - 4rem, 70rem); }
   .process-list { grid-template-columns: repeat(3, 1fr); gap: 1rem; }

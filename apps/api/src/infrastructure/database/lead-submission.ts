@@ -2,7 +2,7 @@ import type { Pool, ResultSetHeader } from 'mysql2/promise';
 import type { SaveLeadSubmission } from '../../application/lead-submission.js';
 
 export function createLeadSubmissionRepository(pool: Pool): SaveLeadSubmission {
-  return async ({ name, email, marketingConsent, answers }, userId) => {
+  return async ({ name, email, marketingConsent, answers, report }, userId) => {
     const connection = await pool.getConnection();
     try {
       await connection.query("SET SESSION time_zone = '+00:00'");
@@ -22,8 +22,8 @@ export function createLeadSubmissionRepository(pool: Pool): SaveLeadSubmission {
         [name, email, marketingConsent],
       );
       await connection.execute(
-        'INSERT INTO lead_assessments (lead_id, answers) VALUES (?, ?)',
-        [lead.insertId, JSON.stringify(answers)],
+        'INSERT INTO lead_assessments (lead_id, answers, ai_report) VALUES (?, ?, ?)',
+        [lead.insertId, JSON.stringify(answers), report],
       );
       await connection.commit();
       return true;

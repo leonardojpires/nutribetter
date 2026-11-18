@@ -17,15 +17,33 @@ export function QuestionnairePage() {
   const [stage, setStage] = useState<'questions' | 'contact' | 'sent'>('questions');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [draft, setDraft] = useState<{ preview: string; token: string } | null>(null);
   const question = questions[step];
 
   function select(value: string) {
     setAnswers((current) => ({ ...current, [question.key]: value }));
   }
 
+  async function generatePreview() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const result = await apiRequest<{ preview: string; token: string }>(
+        'leads/preview', jsonRequest('POST', { answers }),
+      );
+      setDraft(result);
+      setStage('contact');
+    } catch (error) {
+      setError(error instanceof ApiError ? error.message : 'Não foi possível gerar a prévia. Tenta novamente.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !draft) return;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError('');
@@ -34,13 +52,18 @@ export function QuestionnairePage() {
         name: form.get('name'),
         email: form.get('email'),
         marketingConsent: form.has('marketingConsent'),
-        answers,
+        token: draft.token,
       }));
       setAnswers({});
+      setDraft(null);
       setStage('sent');
       if (userId !== null) markQuestionnaireAnswered(userId);
     } catch (error) {
-      setError(error instanceof ApiError ? error.message : 'Não foi possível enviar. Tenta novamente.');
+      if (error instanceof ApiError && error.status === 410) {
+        setDraft(null);
+        setStage('questions');
+      }
+      setError(error instanceof ApiError ? error.message : 'Não foi possível guardar. Tenta novamente.');
     } finally {
       setBusy(false);
     }
@@ -62,47 +85,67 @@ export function QuestionnairePage() {
           <div className="answer-options">
             {question.options.map((option) => (
               <button type="button" key={option} className={answers[question.key] === option ? 'answer-option selected' : 'answer-option'}
-                aria-pressed={answers[question.key] === option} onClick={() => select(option)}>
+                disabled={busy} aria-pressed={answers[question.key] === option} onClick={() => select(option)}>
                 <span aria-hidden="true">{answers[question.key] === option ? '●' : '○'}</span>{option}
               </button>
             ))}
           </div>
           <div className="question-actions">
-            <button type="button" className="dash-button" disabled={step === 0} onClick={() => setStep((n) => n - 1)}>Anterior</button>
-            <button type="button" className="action" disabled={!answers[question.key]}
-              onClick={() => step === questions.length - 1 ? setStage('contact') : setStep((n) => n + 1)}>
-              {step === questions.length - 1 ? 'Continuar para o contacto' : 'Continuar'}
+            <button type="button" className="dash-button" disabled={busy || step === 0} onClick={() => setStep((n) => n - 1)}>Anterior</button>
+            <button type="button" className="action" disabled={busy || !answers[question.key]}
+              onClick={() => step === questions.length - 1 ? void generatePreview() : setStep((n) => n + 1)}>
+              {busy ? 'A gerar prévia…' : step === questions.length - 1 ? 'Gerar prévia' : 'Continuar'}
             </button>
           </div>
-          <p className="question-privacy">As respostas só são enviadas quando confirmares no passo seguinte.</p>
+          {error && <p role="alert">{error}</p>}
+          <p className="question-privacy">Ao gerares a prévia, enviamos apenas as opções selecionadas ao Groq. O relatório é educativo.</p>
         </section>
       ) : stage === 'contact' ? (
-        <section className="question-card">
-          <h1>Os teus dados de contacto</h1>
-          <p>Vamos guardar o teu nome, email e respostas para o nutricionista poder consultar o questionário.</p>
-          <form className="dash-editor" onSubmit={submit} aria-busy={busy}>
-            <fieldset disabled={busy}>
-              <label>Nome<input name="name" autoComplete="name" maxLength={150} required /></label>
-              <label>Email<input name="email" type="email" autoComplete="email" maxLength={255} required /></label>
-              <label className="dash-check">
-                <input name="marketingConsent" type="checkbox" />
-                Quero receber novidades da Nutribetter por email (opcional).
-              </label>
-            </fieldset>
-            {error && <p role="alert">{error}</p>}
-            <div className="dash-actions">
-              <button className="dash-primary" disabled={busy}>{busy ? 'A enviar…' : 'Enviar questionário'}</button>
-              <button className="dash-button" type="button" disabled={busy} onClick={() => {
-                setError('');
-                setStage('questions');
-              }}>Rever respostas</button>
-            </div>
-          </form>
+        <section className="question-card report-card">
+          <div className="report-heading">
+            <p className="eyebrow">A tua leitura inicial</p>
+            <h1>Um ponto de partida para a tua rotina</h1>
+            <p className="report-intro">A partir das tuas respostas, preparámos esta reflexão educativa.</p>
+          </div>
+          <blockquote className="report-preview">{draft?.preview}</blockquote>
+          <div className="report-note"><span aria-hidden="true">✳</span><p>Esta prévia partilha ideias gerais e não substitui o aconselhamento individual de um nutricionista.</p></div>
+          <details className="report-answers">
+            <summary>Rever as minhas respostas</summary>
+            <dl>
+              {questions.map((item) => <div key={item.key}><dt>{item.title}</dt><dd>{answers[item.key]}</dd></div>)}
+            </dl>
+          </details>
+          <div className="report-contact">
+            <p className="eyebrow">Queres receber o relatório completo?</p>
+            <h2>Deixa o teu contacto</h2>
+            <p>Guardamos o relatório para o nutricionista e associamo-lo ao teu contacto. O envio por email ainda não está disponível.</p>
+            <p className="question-privacy">O teu nome, email, respostas e relatório ficam disponíveis ao nutricionista na Nutribetter.</p>
+            <form className="dash-editor" onSubmit={submit} aria-busy={busy}>
+              <fieldset disabled={busy}>
+                <label>Nome<input name="name" autoComplete="name" maxLength={150} required /></label>
+                <label>Email<input name="email" type="email" autoComplete="email" maxLength={255} required /></label>
+                <label className="dash-check">
+                  <input name="marketingConsent" type="checkbox" />
+                  Quero receber novidades da Nutribetter por email (opcional).
+                </label>
+              </fieldset>
+              {error && <p role="alert">{error}</p>}
+              <div className="dash-actions">
+                <button className="dash-primary" disabled={busy}>{busy ? 'A guardar…' : 'Guardar contacto e relatório'}</button>
+                <button className="dash-button" type="button" disabled={busy} onClick={() => {
+                  setError('');
+                  setDraft(null);
+                  setStage('questions');
+                }}>Rever questionário</button>
+              </div>
+            </form>
+          </div>
         </section>
       ) : (
         <section className="question-card question-summary">
           <p className="eyebrow">Questionário concluído</p>
-          <h1>Recebemos as tuas respostas.</h1>
+          <h1>O teu relatório foi guardado.</h1>
+          <p>O envio por email ainda não está disponível.</p>
           <Link className="action" to="/">Voltar ao início</Link>
         </section>
       )}

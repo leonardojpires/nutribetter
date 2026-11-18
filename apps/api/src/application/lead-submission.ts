@@ -2,6 +2,7 @@ export interface LeadSubmission {
   name: string;
   email: string;
   marketingConsent: boolean;
+  report: string;
   answers: Record<'goal' | 'routine' | 'meals' | 'breakfast', string>;
 }
 

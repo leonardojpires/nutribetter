@@ -1,5 +1,9 @@
 # Work log
 
+## Questionnaire report preview
+
+Groq receives only validated questionnaire choices and returns a preview and details. The API exposes the preview and holds the full draft in process memory for 15 minutes. Saving the contact persists the report in the existing assessment record. No mail delivery is configured. Drafts require the preview and save requests to reach the same API instance.
+
 ## Lead deletion
 
 Added migration 004 to cascade lead deletions to their assessments and updated the dashboard confirmation to describe the effect.

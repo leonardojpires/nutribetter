@@ -14,7 +14,7 @@ function HomePage() {
           <div className="hero-copy">
             <p className="eyebrow">Um primeiro passo, ao teu ritmo</p>
             <h1>O que te ajudaria a comer <em>melhor no dia a dia?</em></h1>
-            <p className="intro">Responde a algumas perguntas rápidas sobre os teus hábitos e objetivos. No final, podes partilhar as respostas com o nutricionista.</p>
+            <p className="intro">Responde a algumas perguntas rápidas sobre os teus hábitos e objetivos e vê uma prévia do teu relatório educativo.</p>
             {user?.questionnaireAnswered ? <p className="hero-note">Já respondeu ao questionário</p> : !loading && (
               <Link className="action" to="/questionario">Começar o questionário <span aria-hidden="true">→</span></Link>
             )}
