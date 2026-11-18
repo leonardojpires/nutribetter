@@ -11,3 +11,8 @@ export interface AdminRepository {
   save(resource: Resource, actor: number, id: number | null, fields: Fields): Promise<RecordData | null>;
   remove(resource: Resource, actor: number, id: number): Promise<boolean>;
 }
+export type SendAppointmentConfirmation = (details: {
+  email: string;
+  nutritionist: string;
+  scheduledAt: Date;
+}) => Promise<void>;

@@ -1,5 +1,6 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { AdminConflict, type AdminRepository, type Fields, type RecordData, type Resource } from '../../application/admin.js';
+import type { SendAppointmentConfirmation } from '../../application/admin.js';
 
 const tables = {
   clients: { name: 'users', fields: { name: 'name', email: 'email' }, scope: "role = 'CLIENT'" },
@@ -116,43 +117,64 @@ async function checkRelations(db: PoolConnection, resource: Resource, actor: num
     if (appointments.length) throw new AdminConflict('Já existe uma consulta marcada nesse horário.');
   }
 }
-export function createAdminRepository(pool: Pool): AdminRepository {
+export function createAdminRepository(pool: Pool, sendConfirmation: SendAppointmentConfirmation): AdminRepository {
   return {
     list: (resource, actor, after) => select(pool, resource, actor, after, true),
     async find(resource, actor, id) {
       return (await select(pool, resource, actor, id))[0] ?? null;
     },
-    save: (resource, actor, id, fields) => inTransaction(pool, actor, async (db) => {
-      const table = tables[resource];
-      const [current] = id === null ? [] : await select(db, resource, actor, id);
-      if (id !== null && !current) return null;
-      const validationFields = resource === 'appointments' && current && !Object.hasOwn(fields, 'scheduledAt')
-        ? { ...fields, clientId: Number(current.clientId), scheduledAt: new Date(String(current.scheduledAt)) }
-        : fields;
-      await checkRelations(db, resource, actor, id, validationFields);
-      const entries: [string, Fields[string]][] = Object.entries(table.fields)
-        .filter(([key]) => Object.hasOwn(fields, key))
-        .map(([key, column]) => [column, fields[key]]);
-      if (resource === 'appointments' && current && Object.hasOwn(fields, 'clientId') && fields.clientId !== current.clientId) {
-        entries.push(['booking_name', null]);
-      }
+    async save(resource, actor, id, fields) {
+      const result = await inTransaction(pool, actor, async (db) => {
+        const table = tables[resource];
+        const [current] = id === null ? [] : await select(db, resource, actor, id);
+        if (id !== null && !current) return null;
+        const validationFields = resource === 'appointments' && current && !Object.hasOwn(fields, 'scheduledAt')
+          ? { ...fields, clientId: Number(current.clientId), scheduledAt: new Date(String(current.scheduledAt)) }
+          : fields;
+        await checkRelations(db, resource, actor, id, validationFields);
+        const entries: [string, Fields[string]][] = Object.entries(table.fields)
+          .filter(([key]) => Object.hasOwn(fields, key))
+          .map(([key, column]) => [column, fields[key]]);
+        if (resource === 'appointments' && current && Object.hasOwn(fields, 'clientId') && fields.clientId !== current.clientId) {
+          entries.push(['booking_name', null]);
+        }
 
-      if (id === null) {
-        if (resource === 'clients') entries.push(['role', 'CLIENT']);
-        if (resource === 'appointments' || resource === 'availability') entries.push(['nutritionist_id', actor]);
-        const [result] = await db.execute<ResultSetHeader>(
-          `INSERT INTO ${table.name} (${entries.map(([column]) => column).join(', ')})
-           VALUES (${entries.map(() => '?').join(', ')})`, entries.map(([, value]) => value),
+        if (id === null) {
+          if (resource === 'clients') entries.push(['role', 'CLIENT']);
+          if (resource === 'appointments' || resource === 'availability') entries.push(['nutritionist_id', actor]);
+          const [result] = await db.execute<ResultSetHeader>(
+            `INSERT INTO ${table.name} (${entries.map(([column]) => column).join(', ')})
+             VALUES (${entries.map(() => '?').join(', ')})`, entries.map(([, value]) => value),
+          );
+          id = result.insertId;
+        } else {
+          await db.execute(
+            `UPDATE ${table.name} SET ${entries.map(([column]) => `${column} = ?`).join(', ')}
+             WHERE ${table.scope} AND id = ?`, [...entries.map(([, value]) => value), ...scopeValues(resource, actor), id],
+          );
+        }
+        const record = (await select(db, resource, actor, id))[0] ?? null;
+        if (resource !== 'appointments' || record?.status !== 'CONFIRMED' || current?.status === 'CONFIRMED') {
+          return { record };
+        }
+        const [contacts] = await db.execute<RowDataPacket[]>(
+          'SELECT client.email, nutritionist.name FROM users client JOIN users nutritionist ON nutritionist.id = ? WHERE client.id = ?',
+          [actor, Number(record.clientId)],
         );
-        id = result.insertId;
-      } else {
-        await db.execute(
-          `UPDATE ${table.name} SET ${entries.map(([column]) => `${column} = ?`).join(', ')}
-           WHERE ${table.scope} AND id = ?`, [...entries.map(([, value]) => value), ...scopeValues(resource, actor), id],
-        );
+        return { record, confirmation: {
+          email: String(contacts[0].email),
+          nutritionist: String(contacts[0].name),
+          scheduledAt: new Date(String(record.scheduledAt)),
+        } };
+      });
+      if (!result) return null;
+      if (result.confirmation) {
+        await sendConfirmation(result.confirmation).catch(() => {
+          console.error('[resend] Could not send appointment confirmation.');
+        });
       }
-      return (await select(db, resource, actor, id))[0] ?? null;
-    }),
+      return result.record;
+    },
     remove: (resource, actor, id) => inTransaction(pool, actor, async (db) => {
       const table = tables[resource];
       const [result] = await db.execute<ResultSetHeader>(

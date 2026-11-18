@@ -10,6 +10,7 @@ import { createLeadRouter } from './routes/leads.js';
 import { createLeadSubmissionRepository } from './infrastructure/database/lead-submission.js';
 import { createQuestionnaireReport } from './infrastructure/groq/questionnaire-report.js';
 import { createReportEmail } from './infrastructure/email/report-email.js';
+import { createAppointmentEmail } from './infrastructure/email/appointment-email.js';
 import { createBookingRepository } from './infrastructure/database/booking.js';
 import { createBookingRouter } from './routes/booking.js';
 
@@ -21,7 +22,7 @@ if (!secret || Buffer.byteLength(secret) < 32) {
 const pool = createEnzonicPool(readDatabaseUrl());
 const users = createUserRepository(pool);
 const auth = createAuthRouter(users, secret, environment.webOrigin, environment.nodeEnv === 'production');
-const admin = createAdminRouter(createAdminRepository(pool), requireNutritionist(users, secret, environment.webOrigin));
+const admin = createAdminRouter(createAdminRepository(pool, createAppointmentEmail()), requireNutritionist(users, secret, environment.webOrigin));
 const leads = createLeadRouter(
   createLeadSubmissionRepository(pool), environment.webOrigin, secret,
   createQuestionnaireReport(environment.groq), createReportEmail(),
