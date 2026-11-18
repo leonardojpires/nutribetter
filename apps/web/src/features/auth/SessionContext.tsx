@@ -36,7 +36,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) setUser(user);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError('Não foi possível verificar a sessão.');
+        if (!controller.signal.aborted) setError('Não foi possível confirmar a tua sessão. Atualiza a página para tentar novamente.');
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);

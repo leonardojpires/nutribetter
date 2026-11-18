@@ -17,7 +17,7 @@ export function AuthPage() {
     try {
       await submitSession(register ? 'register' : 'login', fields);
     } catch (error) {
-      setError(error instanceof Error && !(error instanceof SyntaxError || error instanceof TypeError)
+      setError(error instanceof Error && error.name === 'ApiError'
         ? error.message : 'Não foi possível concluir o pedido. Tenta novamente.');
     } finally {
       setSubmitting(false);

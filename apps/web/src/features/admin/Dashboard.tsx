@@ -7,7 +7,7 @@ import { sections, type Field } from './resources';
 import { AvailabilityCalendar } from './AvailabilityCalendar';
 
 function errorMessage(error: unknown) {
-  return error instanceof ApiError ? error.message : 'Não foi possível ligar à API. Tenta novamente.';
+  return error instanceof ApiError ? error.message : 'Não foi possível carregar ou guardar a informação. Verifica a ligação e tenta novamente.';
 }
 
 function formValue(field: Field, value: unknown): string {

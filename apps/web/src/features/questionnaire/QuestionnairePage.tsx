@@ -36,7 +36,7 @@ export function QuestionnairePage() {
       setDraft(result);
       setStage('contact');
     } catch (error) {
-      setError(error instanceof ApiError ? error.message : 'Não foi possível gerar a prévia. Tenta novamente.');
+      setError(error instanceof ApiError ? error.message : 'Não foi possível preparar a tua prévia. Tenta novamente daqui a pouco.');
     } finally {
       setBusy(false);
     }
@@ -65,7 +65,7 @@ export function QuestionnairePage() {
         setDraft(null);
         setStage('questions');
       }
-      setError(error instanceof ApiError ? error.message : 'Não foi possível guardar. Tenta novamente.');
+      setError(error instanceof ApiError ? error.message : 'Não foi possível guardar os teus dados. Tenta novamente daqui a pouco.');
     } finally {
       setBusy(false);
     }
@@ -100,7 +100,7 @@ export function QuestionnairePage() {
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
-          <p className="question-privacy">Ao gerares a prévia, enviamos apenas as opções selecionadas ao Groq. O relatório é educativo.</p>
+          <p className="question-privacy">As tuas respostas são analisadas automaticamente para preparar uma reflexão educativa. Não são usadas para diagnóstico ou prescrição.</p>
         </section>
       ) : stage === 'contact' ? (
         <section className="question-card report-card">
@@ -148,8 +148,8 @@ export function QuestionnairePage() {
           <p className="eyebrow">Questionário concluído</p>
           <h1>O teu relatório foi guardado.</h1>
           <p role="status">{emailAccepted
-            ? 'A Resend aceitou o envio. Procura o relatório na caixa de entrada ou no spam.'
-            : 'O relatório foi guardado, mas o email não foi aceite para envio. Contacta-nos para receberes o relatório.'}</p>
+            ? 'O relatório completo foi enviado. Se não o encontrares, verifica também a pasta de spam.'
+            : 'O relatório ficou guardado, mas não foi possível enviá-lo agora. Contacta-nos para o receberes.'}</p>
           <Link className="action" to="/">Voltar ao início</Link>
         </section>
       )}
