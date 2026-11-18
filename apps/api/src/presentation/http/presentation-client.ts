@@ -1,3 +1,4 @@
+import { isTrustedOrigin, type TrustedOrigins } from './presentation-cors.js';
 import type { RequestHandler } from 'express';
 import type { ClientRepository } from '../../application/application-client.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
@@ -8,13 +9,13 @@ export class ClientController {
     private readonly clients: ClientRepository,
     private readonly users: UserRepository,
     private readonly secret: string,
-    private readonly origin: string,
+    private readonly origin: TrustedOrigins,
   ) {}
 
   // Resolve ownership from the session and require a trusted origin for writes.
   readonly authorize: RequestHandler = async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.method === 'POST' && req.get('origin') !== this.origin) {
+    if (req.method === 'POST' && !isTrustedOrigin(req.get('origin'), this.origin)) {
       res.status(403).json({ message: 'Não foi possível concluir esta ação.' });
       return;
     }

@@ -34,31 +34,31 @@ if (!secret || Buffer.byteLength(secret) < 32) {
 }
 
 // Share the database pool and user repository across the routers.
-const { webOrigin } = environment;
+const { allowedWebOrigins } = environment;
 const pool = createEnzonicPool(readDatabaseUrl());
 const users = new MysqlUserRepository(pool);
 
 // Connect each HTTP workflow to its concrete dependencies.
 const authService = createAuthService(users, hashPassword, verifyPassword);
-const auth = new AuthController(authService, secret, webOrigin, environment.nodeEnv === 'production').router;
+const auth = new AuthController(authService, secret, allowedWebOrigins, environment.nodeEnv === 'production', environment.crossSiteCookies).router;
 const admin = createAdminRouter(
   createAdminService(new MysqlAdminRepository(pool), createAppointmentEmail()),
-  new NutritionistAuthorization(users, secret, webOrigin).require,
+  new NutritionistAuthorization(users, secret, allowedWebOrigins).require,
 );
 const leadStore = new MysqlLeadSubmissionRepository(pool);
 const leads = createLeadRouter(
   leadStore.save.bind(leadStore),
-  webOrigin,
+  allowedWebOrigins,
   secret,
   createQuestionnaireReport(environment.groq),
   createReportEmail(),
 );
-const booking = createBookingRouter(createBookingService(new MysqlBookingRepository(pool)), webOrigin, users, secret);
+const booking = createBookingRouter(createBookingService(new MysqlBookingRepository(pool)), allowedWebOrigins, users, secret);
 
-const client = createClientRouter(new ClientController(new MysqlClientRepository(pool), users, secret, webOrigin));
+const client = createClientRouter(new ClientController(new MysqlClientRepository(pool), users, secret, allowedWebOrigins));
 const accounts = createAccountService(new MysqlAccountRepository(pool), hashPassword);
-const accountRouter = createAccountRouter(new AccountController(accounts, users, secret, webOrigin));
-const { app } = new HttpApplication(auth, admin, leads, booking, client, accountRouter);
+const accountRouter = createAccountRouter(new AccountController(accounts, users, secret, allowedWebOrigins));
+const { app } = new HttpApplication(auth, admin, leads, booking, client, accountRouter, allowedWebOrigins);
 
 // Start accepting requests after wiring the API.
 app.listen(environment.port, environment.host, () => {

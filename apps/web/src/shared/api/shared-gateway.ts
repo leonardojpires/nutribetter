@@ -23,10 +23,12 @@ function userMessage(status: number, message: string) {
   return 'Não foi possível concluir esta ação. Tenta novamente.';
 }
 
+const apiOrigin = import.meta.env.VITE_API_ORIGIN?.trim().replace(/\/$/, '') ?? '';
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api/${path}`, { ...init, credentials: 'same-origin', cache: 'no-store' });
+    response = await fetch(`${apiOrigin}/api/${path}`, { ...init, credentials: 'include', cache: 'no-store' });
   } catch {
     throw new ApiError(0, 'network_error');
   }

@@ -1,3 +1,4 @@
+import { isTrustedOrigin, type TrustedOrigins } from './presentation-cors.js';
 import { createSubmitQuestionnaire } from '../../application/application-lead-submission.js';
 import type { RequestHandler } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -53,7 +54,7 @@ export class LeadController {
 
   constructor(
     save: SaveLeadSubmission,
-    private readonly origin: string,
+    private readonly origin: TrustedOrigins,
     private readonly secret: string,
     private readonly generate: GenerateReport,
     sendReport: SendReport,
@@ -64,7 +65,7 @@ export class LeadController {
   // Require the configured web origin for questionnaire requests.
   readonly protect: RequestHandler = (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.get('origin') !== this.origin) {
+    if (!isTrustedOrigin(req.get('origin'), this.origin)) {
       res.status(403).json({ message: 'Origem inválida.' });
       return;
     }

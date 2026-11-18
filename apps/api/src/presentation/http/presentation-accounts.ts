@@ -1,3 +1,4 @@
+import { isTrustedOrigin, type TrustedOrigins } from './presentation-cors.js';
 import type { RequestHandler } from 'express';
 import type { AccountService, AccountSummary, ManagedRole } from '../../application/application-accounts.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
@@ -18,12 +19,12 @@ export class AccountController {
     private readonly accounts: AccountService,
     private readonly users: UserRepository,
     private readonly secret: string,
-    private readonly origin: string,
+    private readonly origin: TrustedOrigins,
   ) {}
 
   readonly authorize: RequestHandler = async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.get('origin') !== this.origin) {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !isTrustedOrigin(req.get('origin'), this.origin)) {
       res.status(403).json({ message: 'Origem inválida.' });
       return;
     }

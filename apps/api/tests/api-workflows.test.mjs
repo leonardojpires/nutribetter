@@ -115,12 +115,13 @@ async function serve(t, routers) {
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const url = 'http://127.0.0.1:' + server.address().port + '/api';
 
-  return (path, method = 'GET', body, cookie, requestOrigin = origin) => fetch(url + path, {
+  return (path, method = 'GET', body, cookie, requestOrigin = origin, extraHeaders = {}) => fetch(url + path, {
     method,
     headers: {
       origin: requestOrigin,
       ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(cookie ? { cookie } : {}),
+      ...extraHeaders,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -438,4 +439,30 @@ test('clinical client list and details use the nutritionist appointment scope', 
   await repository.find('clients', 3, 5);
   assert.deepEqual(calls.map(({ params }) => params), [[3, 0], [3, 5]]);
   for (const { sql } of calls) assert.match(sql, /EXISTS \(SELECT 1 FROM appointments WHERE client_id = users\.id AND nutritionist_id = \?\)/);
+});
+
+test('CORS allows credentialed requests and preflight only from trusted frontends', async (t) => {
+  const deployedOrigin = 'https://nutribetter.example';
+  const allowed = [origin, deployedOrigin];
+  const auth = new AuthController({ async register() {
+    return { id: 1, name: 'Ana', email: 'ana@example.com', role: 'CLIENT', questionnaireAnswered: false };
+  } }, secret, allowed, true, true).router;
+  const request = await serve(t, [auth, undefined, undefined, undefined, undefined, undefined, allowed]);
+  const preflight = { 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' };
+  const headers = await request('/auth/register', 'OPTIONS', undefined, undefined, deployedOrigin, preflight);
+  assert.equal(headers.status, 204);
+  assert.equal(headers.headers.get('access-control-allow-origin'), deployedOrigin);
+  assert.equal(headers.headers.get('access-control-allow-credentials'), 'true');
+  assert.match(headers.headers.get('vary'), /origin/i);
+
+  const rejected = await request('/auth/register', 'OPTIONS', undefined, undefined, 'https://untrusted.example', preflight);
+  assert.equal(rejected.status, 403);
+  assert.equal(rejected.headers.get('access-control-allow-origin'), null);
+  const form = { name: 'Ana', email: 'ana@example.com', password: 'test-password-123' };
+  assert.equal((await request('/auth/register', 'POST', form, undefined, 'https://untrusted.example')).status, 403);
+
+  const registered = await request('/auth/register', 'POST', form, undefined, deployedOrigin);
+  assert.equal(registered.status, 201);
+  assert.equal(registered.headers.get('access-control-allow-origin'), deployedOrigin);
+  assert.match(registered.headers.get('set-cookie'), /HttpOnly.*Secure.*SameSite=None/);
 });

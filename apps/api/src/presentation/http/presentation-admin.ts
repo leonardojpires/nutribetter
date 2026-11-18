@@ -1,3 +1,4 @@
+import { isTrustedOrigin, type TrustedOrigins } from './presentation-cors.js';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { AdminConflict, type AdminService, type Fields, type Resource } from '../../application/application-admin.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
@@ -77,11 +78,11 @@ function parseFields(resource: Resource, input: unknown): Fields | null {
 }
 
 export class NutritionistAuthorization {
-  constructor(private readonly users: UserRepository, private readonly secret: string, private readonly origin: string) {}
+  constructor(private readonly users: UserRepository, private readonly secret: string, private readonly origin: TrustedOrigins) {}
 
   readonly require: RequestHandler = async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.method !== 'GET' && req.method !== 'HEAD' && req.get('origin') !== this.origin) {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !isTrustedOrigin(req.get('origin'), this.origin)) {
       res.status(403).json({ message: 'Origem inválida.' });
       return;
     }

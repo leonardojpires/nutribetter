@@ -3,6 +3,8 @@ export interface Environment {
   readonly host: string;
   readonly port: number;
   readonly webOrigin: string;
+  readonly allowedWebOrigins: readonly string[];
+  readonly crossSiteCookies: boolean;
   readonly groq: {
     readonly apiKey: string | undefined;
     readonly model: string;
@@ -42,14 +44,29 @@ export function readEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
     throw new Error('NODE_ENV must be development, production, or test');
   }
 
+  const webOrigin = readWebOrigin(source.WEB_ORIGIN?.trim() || 'http://localhost:5173');
+  const extraOrigins = (source.WEB_ALLOWED_ORIGINS ?? '').split(',').map((value) => value.trim()).filter(Boolean);
+  const localOrigins = nodeEnv === 'production' ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+  const configuredOrigins = source.WEB_ORIGIN?.trim() || nodeEnv !== 'production' ? [webOrigin] : [];
+
   return {
     nodeEnv,
     host: source.API_HOST?.trim() || '127.0.0.1',
     port: readPort(source.API_PORT),
-    webOrigin: source.WEB_ORIGIN?.trim() || 'http://localhost:5173',
+    webOrigin,
+    allowedWebOrigins: [...new Set([...configuredOrigins, ...localOrigins, ...extraOrigins.map(readWebOrigin)])],
+    crossSiteCookies: source.CROSS_SITE_COOKIES === 'true',
     groq: {
       apiKey: source.GROQ_API_KEY?.trim() || undefined,
       model: source.GROQ_MODEL?.trim() || 'openai/gpt-oss-20b',
     },
   };
+}
+
+function readWebOrigin(value: string): string {
+  const url = new URL(value);
+  if (!['http:', 'https:'].includes(url.protocol) || url.origin !== value.replace(/\/$/, '')) {
+    throw new Error('Frontend origins must be HTTP or HTTPS URLs without paths, credentials or query parameters.');
+  }
+  return url.origin;
 }

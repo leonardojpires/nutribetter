@@ -1,3 +1,4 @@
+import { isTrustedOrigin, type TrustedOrigins } from './presentation-cors.js';
 import type { RequestHandler } from 'express';
 import type { BookingService } from '../../application/application-booking.js';
 import type { UserRepository } from '../../domain/users/domain-users.js';
@@ -25,7 +26,7 @@ function parseStart(value: unknown): Date | null {
 export class BookingController {
   constructor(
     private readonly repository: BookingService,
-    private readonly origin: string,
+    private readonly origin: TrustedOrigins,
     private readonly users: UserRepository,
     private readonly secret: string,
   ) {}
@@ -33,7 +34,7 @@ export class BookingController {
   // Check the origin only when the request creates a booking.
   readonly protect: RequestHandler = (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (req.method === 'POST' && req.get('origin') !== this.origin) {
+    if (req.method === 'POST' && !isTrustedOrigin(req.get('origin'), this.origin)) {
       res.status(403).json({ message: 'Não foi possível concluir esta ação.' });
       return;
     }

@@ -1,14 +1,17 @@
 import express, { type ErrorRequestHandler, type Router } from 'express';
 import helmet from 'helmet';
+import { allowFrontendCors } from './presentation-cors.js';
 
 export class HttpApplication {
   readonly app = express();
 
-  constructor(auth?: Router, admin?: Router, leads?: Router, booking?: Router, client?: Router, accounts?: Router) {
+  constructor(auth?: Router, admin?: Router, leads?: Router, booking?: Router, client?: Router, accounts?: Router,
+    allowedOrigins: readonly string[] = []) {
     // Apply the same HTTP defaults to all routes.
     const app = this.app;
     app.disable('x-powered-by');
     app.use(helmet());
+    app.use('/api', allowFrontendCors(allowedOrigins));
     app.use(express.json({ limit: '32kb' }));
     // Mount the routers passed in by the server or a test.
     if (auth) app.use('/api/auth', auth);

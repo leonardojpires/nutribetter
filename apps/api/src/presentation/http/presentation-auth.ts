@@ -1,3 +1,4 @@
+import { isTrustedOrigin, type TrustedOrigins } from './presentation-cors.js';
 import { Router, type Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { User } from '../../domain/users/domain-users.js';
@@ -28,14 +29,19 @@ function profile(user: Pick<User, 'id' | 'name' | 'email' | 'role' | 'questionna
 export class AuthController {
   readonly router = Router();
 
-  constructor(auth: AuthService, secret: string, origin: string, secure: boolean) {
+  constructor(auth: AuthService, secret: string, origin: TrustedOrigins, secure: boolean, crossSiteCookies = false) {
     const router = this.router;
-    const cookie = { httpOnly: true, secure, sameSite: 'lax' as const, path: '/api' };
+    const cookie = {
+      httpOnly: true,
+      secure: secure || crossSiteCookies,
+      sameSite: crossSiteCookies ? 'none' as const : 'lax' as const,
+      path: '/api',
+    };
 
     // Disable caching and require a trusted origin for writes.
     router.use((req, res, next) => {
       res.set('Cache-Control', 'no-store');
-      if (req.method === 'POST' && req.get('origin') !== origin) {
+      if (req.method === 'POST' && !isTrustedOrigin(req.get('origin'), origin)) {
         res.status(403).json({ message: 'Origem inválida.' });
         return;
       }
