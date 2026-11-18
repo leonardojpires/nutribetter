@@ -48,12 +48,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setError('');
     const account = await request(action, fields ? jsonRequest('POST', Object.fromEntries(fields)) : { method: 'POST' });
     if (action === 'register') {
-      const registeredSession = await request('session').catch(() => null);
-      if (!registeredSession || registeredSession.id !== account?.id) {
-        setError('A conta foi criada, mas não foi possível iniciar sessão automaticamente.');
-        return;
-      }
-      setUser(registeredSession);
+      // Registration already returns the account and sets its session cookie.
+      setUser(account);
       return;
     }
     setUser(account);
