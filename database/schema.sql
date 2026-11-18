@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS lead_assessments (
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY ix_lead_assessments_lead_created (lead_id, created_at),
-  CONSTRAINT fk_lead_assessments_lead FOREIGN KEY (lead_id) REFERENCES leads (id)
+  CONSTRAINT fk_lead_assessments_lead FOREIGN KEY (lead_id) REFERENCES leads (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS availability_windows (

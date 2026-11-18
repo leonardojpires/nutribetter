@@ -15,7 +15,7 @@ Use `GET /` to list, `GET /:id` to read, `POST /` to create, `PUT /:id` to repla
 | `lead-assessments` | `leadId`, `answers` JSON object, optional `aiReport` |
 | `availability` | `startsAt`, `endsAt` |
 
-Send UTC timestamps such as `2026-11-18T10:00:00Z`. PUT replaces writable fields, including optional fields and defaults. A foreign key dependency or scheduling conflict returns 409. Deleting a parent requires removing its dependent records first.
+Send UTC timestamps such as `2026-11-18T10:00:00Z`. PUT replaces writable fields, including optional fields and defaults. A scheduling conflict or a restrictive foreign key returns 409. Deleting a lead also deletes its assessments once migration 004 is applied.
 
 The administrative booking defaults to a 60-minute duration. Writes lock the nutritionist and the client before checking for overlapping non-cancelled appointments. Availability is stored as dated windows and checked for overlaps independently. Manual administrative bookings can fall outside those windows.
 

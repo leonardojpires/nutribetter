@@ -1,5 +1,9 @@
 # Work log
 
+## Lead deletion
+
+Added migration 004 to cascade lead deletions to their assessments and updated the dashboard confirmation to describe the effect.
+
 ## Questionnaire completion per account
 
 Added migration 003 and exposed questionnaire completion in the session. Authenticated submissions update the account and save the lead in one transaction. Repeat submissions for the same account return 409. Guest submissions and existing leads are not linked retroactively.

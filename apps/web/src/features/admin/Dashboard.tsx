@@ -109,8 +109,9 @@ function displayValue(field: Field, value: unknown) {
   return field.options?.find(([key]) => key === value)?.[1] ?? String(value);
 }
 
-function DeleteDialog({ item, busy, onConfirm, onCancel }: {
+function DeleteDialog({ item, resource, busy, onConfirm, onCancel }: {
   item: Item;
+  resource: Resource;
   busy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -136,7 +137,9 @@ function DeleteDialog({ item, busy, onConfirm, onCancel }: {
       onCancel={(event) => { if (busy) event.preventDefault(); else onCancel(); }}
       onClick={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
       <h3 id="delete-title">Eliminar o registo #{item.id}?</h3>
-      <p>Esta ação não pode ser anulada.</p>
+      <p>{resource === 'leads'
+        ? 'As avaliações associadas também serão eliminadas. Esta ação não pode ser anulada.'
+        : 'Esta ação não pode ser anulada.'}</p>
       <div className="dash-actions">
         <button className="dash-danger" disabled={busy} onClick={onConfirm}>{busy ? 'A eliminar…' : 'Eliminar registo'}</button>
         <button className="dash-button" data-cancel disabled={busy} onClick={onCancel}>Cancelar</button>
@@ -258,7 +261,7 @@ function ResourceView({ resource }: { resource: Resource }) {
           </div>
         </div>
       )}
-      {deleting && <DeleteDialog item={deleting} busy={busy} onConfirm={() => void remove()}
+      {deleting && <DeleteDialog item={deleting} resource={resource} busy={busy} onConfirm={() => void remove()}
         onCancel={() => setDeleting(null)} />}
       {listError ? (
         <div className="dash-empty"><p>{listError}</p><button className="dash-button" onClick={reload}>Tentar novamente</button></div>
