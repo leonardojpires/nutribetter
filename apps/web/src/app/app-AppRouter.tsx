@@ -1,3 +1,4 @@
+import { ClientPage } from '../features/client/feature-ClientPage';
 import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import { AuthPage } from '../features/auth/feature-AuthPage';
 import { useSession } from '../features/auth/feature-SessionContext';
@@ -53,6 +54,7 @@ export function AppRouter() {
           <Route path="/autenticacao" element={<AuthPage />} />
           <Route path="/questionario" element={<QuestionnairePage />} />
           <Route path="/agendar" element={<BookingPage />} />
+          <Route path="/area-do-cliente" element={<ClientPage />} />
           <Route path="/area-do-nutricionista/:section?" element={<Dashboard />} />
         </Route>
       </Routes>

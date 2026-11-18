@@ -180,7 +180,7 @@ button:disabled { opacity: 0.6; }
 .availability-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.15rem; }
 .availability-days span { text-align: center; color: #4c5a50; font-size: 0.75rem; }
 .availability-days button { min-height: 44px; border-radius: 0.35rem; }
-.availability-days button:hover, .availability-month button:hover { background: #efeadc; }
+.availability-days button:enabled:hover, .availability-month button:enabled:hover { background: #efeadc; }
 .availability-days button[aria-current="date"] { box-shadow: inset 0 0 0 1px #315c48; }
 .availability-days button[aria-pressed="true"] { background: #315c48; color: white; }
 
@@ -243,7 +243,7 @@ button:disabled { opacity: 0.6; }
 }
 .wordmark { font-family: Georgia, serif; font-size: 1.375rem; font-weight: 700; }
 .account-link { padding: 0.65rem 1rem; border: 1px solid #78877b; border-radius: 0.4rem; }
-.action:hover { background: #234735; }
+.action:not(:disabled):hover { background: #234735; }
 .account-link:hover { background: #e6eadf; }
 .account-menu { position: relative; }
 .account-menu summary {
@@ -271,7 +271,7 @@ button:disabled { opacity: 0.6; }
   text-align: left;
   border-radius: 0.3rem;
 }
-.account-menu-panel a:hover, .account-menu-panel button:hover { background: #e6eadf; }
+.account-menu-panel a:hover, .account-menu-panel button:enabled:hover { background: #e6eadf; }
 .account-menu-panel p { padding: 0.5rem; color: #9b302a; font-size: 0.875rem; }
 
 .wordmark span, .hero-copy em { color: #92502e; }
@@ -310,7 +310,7 @@ button:disabled { opacity: 0.6; }
 .question-count { margin-top: 1rem; color: #59665b; font-size: 0.9rem; }
 .answer-options { display: grid; gap: 0.65rem; }
 .answer-option { display: flex; align-items: center; gap: 0.75rem; min-height: 52px; padding: 0.75rem; border: 1px solid #bdc8b9; border-radius: 0.45rem; text-align: left; }
-.answer-option:hover { background: #f1efe6; }
+.answer-option:enabled:hover { background: #f1efe6; }
 .answer-option.selected { border-color: #315c48; background: #e4ebdc; }
 .question-actions { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 1.5rem; }
 .question-actions .action { margin-top: 0; }
@@ -366,7 +366,7 @@ button:disabled { opacity: 0.6; }
 .booking-day h3 { margin-bottom: 0.75rem; font-size: 1rem; }
 .booking-day > div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .booking-slot { min-width: 4.5rem; min-height: 44px; padding: 0.5rem 0.75rem; border: 1px solid #9ba697; border-radius: 0.4rem; background: white; }
-.booking-slot:hover, .booking-slot[aria-pressed="true"] { border-color: #315c48; background: #e4ebdc; }
+.booking-slot:enabled:hover, .booking-slot[aria-pressed="true"] { border-color: #315c48; background: #e4ebdc; }
 .booking-confirm { margin-top: 1.25rem; padding: 1rem; border-radius: 0.5rem; background: #e4ebdc; }
 .booking-confirm .action { margin-top: 0.75rem; }
 .booking-demo { margin-top: 1.5rem; color: #59665b; font-size: 0.85rem; }
@@ -394,7 +394,52 @@ button:disabled { opacity: 0.6; }
 .dash-record-view .dash-details dd { margin: 0.1rem 0 0; font-size: 0.95rem; }
 .dash-icon-button { display: inline-grid; place-items: center; width: 42px; min-width: 42px; height: 42px; padding: 0; border: 1px solid #9ba697; border-radius: 0.4rem; background: #fdfcf8; color: #315c48; }
 .dash-icon-button svg { width: 19px; height: 19px; }
-.dash-icon-button:hover { background: #e4ebdc; }
+.dash-icon-button:enabled:hover { background: #e4ebdc; }
 .dash-icon-button.danger { color: #95382d; }
-.dash-icon-button.danger:hover { background: #f4e7e2; }
+.dash-icon-button.danger:enabled:hover { background: #f4e7e2; }
 .availability-time select { min-height: 44px; padding: 0.5rem; border: 1px solid #78877b; border-radius: 0.35rem; background: white; font: inherit; }
+.client-area { display: grid; gap: 1.25rem; padding-block: clamp(1.5rem, 5vw, 3.5rem); }
+.client-heading, .client-card {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid #d4ded2;
+  border-radius: 0.75rem;
+  background: #fdfcf8;
+}
+.client-heading { background: #e4ebdc; }
+.client-area h1, .client-area h2 { margin: 0 0 0.75rem; font-family: Georgia, serif; }
+.client-area h1 { font-size: clamp(2rem, 5vw, 3rem); }
+.client-area h2 { font-size: 1.5rem; }
+.client-heading dl, .client-details { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
+.client-heading dd { overflow-wrap: anywhere; }
+.client-area dt { color: #4c5a50; font-size: 0.875rem; }
+.client-booking { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.client-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.client-cancel { color: #813a30; }
+.client-details { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #d4ded2; }
+.client-details[hidden] { display: none; }
+.client-card > a { display: inline-block; margin-top: 0.75rem; }
+.client-card > a:not(.action) { color: #315c48; text-decoration: underline; text-underline-offset: 0.2em; }
+.client-columns { display: grid; gap: 1.25rem; }
+.client-preview { white-space: pre-line; }
+.client-history { list-style: none; padding: 0; margin: 0; }
+.client-history li { display: grid; gap: 0.15rem; padding-block: 0.65rem; }
+.client-history li + li { border-top: 1px solid #d4ded2; }
+.client-history span, .client-booking p { color: #4c5a50; }
+@media (hover: hover) {
+  button:enabled { cursor: pointer; }
+  .dash-button:enabled:hover { background: #e4ebdc; border-color: #587361; }
+  .dash-button.client-cancel:enabled:hover { background: #f4e7e2; border-color: currentColor; }
+  .dash-primary:enabled:hover { background: #234735; }
+  .dash-danger:enabled:hover { background: #75291f; }
+  .text-action:not(:disabled):hover { color: #315c48; text-underline-offset: 0.25em; }
+  .toast-close:enabled:hover { background: #26352f14; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:enabled, a.action {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+}
+@media (min-width: 48rem) {
+  .client-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

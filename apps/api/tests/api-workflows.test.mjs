@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import jwt from 'jsonwebtoken';
 import { HttpApplication } from '../dist/presentation/http/presentation-app.js';
 import { AuthController } from '../dist/presentation/http/presentation-auth.js';
+import { ClientController } from '../dist/presentation/http/presentation-client.js';
+import { createClientRouter } from '../dist/routes/route-client.js';
 import { createBookingService } from '../dist/application/application-booking.js';
 import { MysqlBookingRepository } from '../dist/infrastructure/database/infrastructure-booking.js';
 import { MysqlLeadSubmissionRepository } from '../dist/infrastructure/database/infrastructure-lead-submission.js';
@@ -209,7 +211,8 @@ test('lead preview validates answers and can only be submitted once by its owner
   const submitted = await request('/leads', 'POST', form, cookie);
   assert.equal(submitted.status, 201);
   assert.deepEqual(await submitted.json(), { submitted: true, userId: 1, emailAccepted: true });
-  assert.deepEqual(saved, { name: 'Ana', email: 'ana@example.com', marketingConsent: false, answers, report: 'Resumo\n\nDetalhes', userId: 1 });
+  assert.deepEqual(saved, { name: 'Ana', email: 'ana@example.com', marketingConsent: false, answers,
+    preview: 'Resumo', report: 'Resumo\n\nDetalhes', userId: 1 });
   assert.equal((await request('/leads', 'POST', form, cookie)).status, 410);
 });
 
@@ -356,3 +359,30 @@ test('report email preserves paragraphs, bullet lists and escaped text', async (
 });
 import { Appointment } from '../dist/domain/appointments/domain-appointment.js';
 import { createSubmitQuestionnaire } from '../dist/application/application-lead-submission.js';
+
+test('client dashboard requires a client session and scopes cancellation to its owner', async (t) => {
+  const clients = {
+    async overview(userId) {
+      assert.equal(userId, 1);
+      return { upcoming: null, history: [], preview: 'Resumo' };
+    },
+    async cancel(userId, appointmentId) {
+      assert.equal(userId, 1);
+      return appointmentId === 12;
+    },
+  };
+  const users = { async findById(id) { return { id, role: id === 1 ? 'CLIENT' : 'NUTRITIONIST' }; } };
+  const router = createClientRouter(new ClientController(clients, users, secret, origin));
+  const request = await serve(t, [undefined, undefined, undefined, undefined, router]);
+  const cookieFor = (id) => 'nutricao_session=' + jwt.sign({}, secret, { subject: String(id) });
+  const cookie = cookieFor(1);
+
+  assert.equal((await request('/client')).status, 401);
+  assert.equal((await request('/client', 'GET', undefined, cookieFor(2))).status, 403);
+  assert.deepEqual(await (await request('/client', 'GET', undefined, cookie)).json(), {
+    upcoming: null, history: [], preview: 'Resumo',
+  });
+  assert.equal((await request('/client/appointments/12/cancel', 'POST', undefined, cookie, 'https://other.example')).status, 403);
+  assert.equal((await request('/client/appointments/99/cancel', 'POST', undefined, cookie)).status, 409);
+  assert.equal((await request('/client/appointments/12/cancel', 'POST', undefined, cookie)).status, 204);
+});

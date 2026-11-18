@@ -5,7 +5,7 @@ import type { LeadSubmission, LeadSubmissionRepository } from '../../application
 // Persist questionnaire submissions in MySQL.
 export class MysqlLeadSubmissionRepository extends MysqlRepository implements LeadSubmissionRepository {
   // Save the lead and assessment together and reject repeat submissions.
-  save({ name, email, marketingConsent, answers, report }: LeadSubmission, userId: number | null): Promise<boolean> {
+  save({ name, email, marketingConsent, answers, report, preview }: LeadSubmission, userId: number | null): Promise<boolean> {
     return this.transaction(async (connection) => {
       // Claim the submission for this account before creating the lead.
       if (userId !== null) {
@@ -24,8 +24,8 @@ export class MysqlLeadSubmissionRepository extends MysqlRepository implements Le
         [name, email, marketingConsent],
       );
       await connection.execute(
-        'INSERT INTO lead_assessments (lead_id, answers, ai_report) VALUES (?, ?, ?)',
-        [lead.insertId, JSON.stringify(answers), report],
+        'INSERT INTO lead_assessments (lead_id, answers, ai_report, user_id, report_preview) VALUES (?, ?, ?, ?, ?)',
+        [lead.insertId, JSON.stringify(answers), report, userId, preview],
       );
       return true;
     }, (saved) => saved);

@@ -4,7 +4,7 @@ import helmet from 'helmet';
 export class HttpApplication {
   readonly app = express();
 
-  constructor(auth?: Router, admin?: Router, leads?: Router, booking?: Router) {
+  constructor(auth?: Router, admin?: Router, leads?: Router, booking?: Router, client?: Router) {
     // Apply the same HTTP defaults to all routes.
     const app = this.app;
     app.disable('x-powered-by');
@@ -15,12 +15,14 @@ export class HttpApplication {
     if (admin) app.use('/api/admin', admin);
     if (leads) app.use('/api/leads', leads);
     if (booking) app.use('/api/booking', booking);
+    if (client) app.use('/api/client', client);
     app.get('/api/health', (_request, response) => {
       response.status(200).json({ status: 'ok' });
     });
     // Return a safe response without exposing infrastructure errors.
     const handleError: ErrorRequestHandler = (error, _request, response, _next) => {
       const status = error?.status === 400 || error?.status === 413 ? error.status : 500;
+      console.error(error);
       response.status(status).json({ message: 'Não foi possível concluir o pedido.' });
     };
     app.use(handleError);

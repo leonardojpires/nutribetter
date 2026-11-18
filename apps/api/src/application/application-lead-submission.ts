@@ -3,6 +3,7 @@ export interface LeadSubmission {
   email: string;
   marketingConsent: boolean;
   report: string;
+  preview: string;
   answers: Record<'goal' | 'routine' | 'meals' | 'breakfast', string>;
 }
 
@@ -26,7 +27,7 @@ export function createSubmitQuestionnaire(save: SaveLeadSubmission, sendReport: 
     // Persist the lead and assessment before attempting delivery.
     const { answers, preview, details } = draft;
     const report = `${preview}\n\n${details}`;
-    const saved = await save({ name, email, marketingConsent, answers, report }, userId);
+    const saved = await save({ name, email, marketingConsent, answers, report, preview }, userId);
     if (!saved) return null;
 
     let emailAccepted = false;

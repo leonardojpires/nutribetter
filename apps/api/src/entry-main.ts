@@ -17,6 +17,9 @@ import { createReportEmail } from './infrastructure/email/infrastructure-report-
 import { createAppointmentEmail } from './infrastructure/email/infrastructure-appointment-email.js';
 import { MysqlBookingRepository } from './infrastructure/database/infrastructure-booking.js';
 import { createBookingRouter } from './routes/route-booking.js';
+import { MysqlClientRepository } from './infrastructure/database/infrastructure-client.js';
+import { ClientController } from './presentation/http/presentation-client.js';
+import { createClientRouter } from './routes/route-client.js';
 
 // Read server settings before creating external clients.
 const environment = readEnvironment();
@@ -48,7 +51,8 @@ const leads = createLeadRouter(
 );
 const booking = createBookingRouter(createBookingService(new MysqlBookingRepository(pool)), webOrigin, users, secret);
 
-const { app } = new HttpApplication(auth, admin, leads, booking);
+const client = createClientRouter(new ClientController(new MysqlClientRepository(pool), users, secret, webOrigin));
+const { app } = new HttpApplication(auth, admin, leads, booking, client);
 
 // Start accepting requests after wiring the API.
 app.listen(environment.port, environment.host, () => {

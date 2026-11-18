@@ -75,11 +75,15 @@ CREATE TABLE IF NOT EXISTS lead_assessments (
   lead_id INT UNSIGNED NOT NULL,
   answers JSON NOT NULL,
   ai_report TEXT NULL,
+  user_id INT UNSIGNED NULL,
+  report_preview TEXT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY ix_lead_assessments_lead_created (lead_id, created_at),
-  CONSTRAINT fk_lead_assessments_lead FOREIGN KEY (lead_id) REFERENCES leads (id) ON DELETE CASCADE
+  KEY ix_lead_assessments_user (user_id),
+  CONSTRAINT fk_lead_assessments_lead FOREIGN KEY (lead_id) REFERENCES leads (id) ON DELETE CASCADE,
+  CONSTRAINT fk_lead_assessments_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE IF NOT EXISTS availability_windows (
